@@ -28,7 +28,7 @@
 
 > [!IMPORTANT]
 > **Ethical Use & Defensive Security Scope**
-> WebSentinel ID is built strictly for **defensive cybersecurity research and official regulatory reporting** (Komdigi `AduanKonten.id`, `AduanNomor.id`, and OJK `Satgas PASTI`). It does **not** host, promote, or operate illegal websites. Collection is strictly **passive (`HTTP GET` on public pages)** with per-hop SSRF IP pinning, immutable `SHA-256` evidence digests, and mandatory **human-in-the-loop** verification prior to generating reports. See [SECURITY.md](SECURITY.md).
+> WebSentinel ID is built strictly for **defensive cybersecurity research and official regulatory reporting** (Komdigi `AduanKonten.id`, `AduanNomor.id`, OJK `Satgas PASTI`, and Gov-CSIRT / BSSN ID-SIRTII). It does **not** host, promote, or operate illegal websites. Collection is strictly **passive (`HTTP GET` on public pages)** with per-hop SSRF IP pinning, immutable `SHA-256` evidence digests, and mandatory **human-in-the-loop** verification prior to generating reports. See [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -37,15 +37,15 @@
 ```mermaid
 flowchart LR
   subgraph Discovery["Passive Discovery"]
-    CT["crt.sh CT Logs"]
+    CT["CT Logs\n(crt.sh + CertStream WS)"]
     Search["Diffbot / Search API"]
     Feeds["URLhaus & OpenPhish"]
-    Manual["Analyst Submit"]
+    Manual["Analyst Submit & CTA Mining"]
   end
 
   subgraph Pipeline["Rust Async Pipeline (Axum + Workers)"]
-    Fetch["SSRF-Guarded HTTP GET\n+ Headless Chromium"]
-    Extract["Anti-Obfuscation Lexicon\n+ Entity & CTA Extractor"]
+    Fetch["Dual-Profile HTTP GET\n(Desktop vs Mobile+GoogleRef)\n+ Headless Chromium"]
+    Extract["Anti-Obfuscation Lexicon\n+ Cloaking & Institutional Check"]
     LLM["Grounded LLM Triage\n(OpenAI-Compatible)"]
     Cluster["Payment & Contact\nGraph Clustering"]
   end
@@ -58,7 +58,7 @@ flowchart LR
 
   subgraph Workbench["Analyst Workbench (React + Vite)"]
     UI["Case-File UI\nDark & Light · ⌘K · J/K/A/R"]
-    Export["PDF A4 / JSON / CSV\nOfficial Templates"]
+    Export["PDF A4 / JSON / CSV\n7 Official & CSIRT Templates"]
   end
 
   Discovery --> Broker --> Fetch --> Extract --> LLM --> Cluster
@@ -74,11 +74,13 @@ flowchart LR
 
 | Module | What it does |
 |---|---|
-| **Multi-Source Passive Discovery** | Monitors newly issued TLS certificates (`crt.sh`), public threat feeds (`URLhaus`, `OpenPhish`), web/knowledge-graph search adapters (`Diffbot`, `Serper`, `Brave`, `Google CSE`), outbound mirror links, and manual analyst submissions. |
+| **Multi-Source & Real-Time Discovery** | Polls `crt.sh` and listens to **CertStream WebSocket** CT logs in real time with a zero-I/O host prefilter (`LexiconEngine`, trailing digits, hyphen chains, risky TLDs, IDN homograph check, 100k local dedupe cache, and daily quota cap), alongside public threat feeds (`URLhaus`, `OpenPhish`), search adapters (`Diffbot`, `Serper`, `Brave`, `Google CSE`), outbound CTA link mining, and manual analyst submissions. |
+| **Dual-Profile Cloaking Detector** | Passively compares **Desktop (direct)** vs **Mobile + Google Referer (`https://www.google.com/`)** responses per candidate. Flags `status_flip` (`403`/`404` vs `200`), cross-domain redirect divergence, SimHash Hamming jumps, and hidden threat reveals; automatically promotes the cloaked `mobile_google_ref` snapshot for LLM/screenshot evidence and supports 1-click re-probing (`POST /api/domains/{id}/cloaking-probe`). |
+| **Institutional Subpath & CSIRT Mode** | Protects clean official root domains (`.go.id`, `.ac.id`, `.sch.id`, `.mil.id`, `.desa.id`, `.or.id`) via label-boundary allowlisting while bypassing auto-dismiss for injected subpaths or cloaked pages. Auto-recommends the **CSIRT Incident Notice** channel with explicit *do-not-block-root-domain* mitigation guidance. |
 | **Deterministic Heuristics + Grounded LLM** | NFKC Unicode normalization, zero-width stripping, homoglyph/leetspeak folding, Aho-Corasick tiered lexicon gating (`0.0%` editorial false positive rate), deterministic bank/e-wallet/QRIS/contact extraction, and schema-validated OpenAI-compatible LLM triage with literal quote verification. |
-| **Immutable Forensic Evidence** | Captures compressed headless Chromium screenshots (`<= 960px` JPEG) stored in **Cloudflare R2 / S3** or local disk, paired with `SHA-256` digests and a line-pinned **Raw HTML Inspector** linking each finding directly to `Line #N` and DOM selectors. |
-| **Network Clustering & Official Exports** | Interactive Cytoscape.js graph linking domains sharing public payment accounts or contacts, plus 1-click dossier packaging across 6 official Indonesian reporting templates (`PDF A4`, `JSON`, `CSV`, and copy-ready blocks). |
-| **Case-File Analyst Workbench** | Dual-theme (**Dark & Light**) React + TypeScript interface with `⌘K` Command Palette, master-detail keyboard triage (`J`/`K` navigate, `A` confirm, `R` reject), realtime SSE crawler log stream, and lazy-loaded routes. See [docs/design-system.md](docs/design-system.md). |
+| **Immutable Forensic Evidence** | Captures compressed headless Chromium screenshots (`<= 960px` JPEG) stored in **Cloudflare R2 / S3** or local disk, paired with `SHA-256` digests and a line-pinned **Raw HTML Inspector** linking each finding (and both Desktop/Mobile cloaking snapshots) directly to `Line #N` and DOM selectors. |
+| **Network Clustering & Official Exports** | Interactive Cytoscape.js graph linking domains sharing public payment accounts or contacts, plus 1-click dossier packaging across **7 official Indonesian reporting & CSIRT templates** (`PDF A4`, `JSON`, `CSV`, and copy-ready blocks). |
+| **Case-File Analyst Workbench** | Dual-theme (**Dark & Light**) React + TypeScript interface with `⌘K` Command Palette, master-detail keyboard triage (`J`/`K` navigate, `A` confirm, `R` reject), `Cloaking` & `Institusi teretas` directory filters, live `CertStream` status telemetry, and lazy-loaded routes. See [docs/design-system.md](docs/design-system.md). |
 
 ---
 
@@ -86,15 +88,15 @@ flowchart LR
 
 | Path | Role |
 |---|---|
-| [`crates/core`](crates/core) | Domain models, IDNA/PSL canonicalization (`shared_hosts.yaml`), label-boundary allowlist, state machine, score fusion `fuse()`, and `Redis` / `memory://` broker. |
-| [`crates/db`](crates/db) | PostgreSQL SQLx migrations, YAML lexicon/allowlist/source seeders, and transactional repositories. |
-| [`crates/discovery`](crates/discovery) | Adapters for `ct_stream`, `search_api`, `threat_feed`, and `link_mining`. |
-| [`crates/fetcher`](crates/fetcher) | Passive `reqwest` + `rustls` fetcher, per-hop SSRF guard + IP pinning, **Cloudflare R2 / S3 SigV4 `EvidenceStore`**, DNS/TLS/RDAP enrichment, and Chromium screenshot compression. |
+| [`crates/core`](crates/core) | Domain models, IDNA/PSL canonicalization (`shared_hosts.yaml`), label-boundary allowlist, institutional suffix & subpath detection, state machine, score fusion `fuse()`, and `Redis` / `memory://` broker. |
+| [`crates/db`](crates/db) | PostgreSQL SQLx migrations (including cloaking & CSIRT schema), YAML lexicon/allowlist/source seeders, and transactional repositories. |
+| [`crates/discovery`](crates/discovery) | Adapters for `crt.sh`, **real-time CertStream WebSocket + host prefilter** (`certstream.rs`), `search_api`, `threat_feed`, and `link_mining`. |
+| [`crates/fetcher`](crates/fetcher) | Passive `reqwest` + `rustls` multi-profile fetcher (`Desktop`, `Mobile`, `MobileGoogleRef`), per-hop SSRF guard + IP pinning, **Cloudflare R2 / S3 SigV4 `EvidenceStore`**, DNS/TLS/RDAP enrichment, and Chromium screenshot compression. |
 | [`crates/extractors`](crates/extractors) | Anti-obfuscation normalizer, Aho-Corasick lexicon engine, HTML/CTA/SimHash parser, raw HTML line locator, entity validator, and heuristic scorer. |
 | [`crates/llm`](crates/llm) | OpenAI-compatible client, prompt-injection hardening, JSON Schema validation, literal grounding, `text_sha256` cache, and daily USD budget cap. |
-| [`crates/reporting`](crates/reporting) | 6 official reporting templates with A4 PDF (Chromium or built-in PDF 1.4 fallback), CSV, and JSON exporters. |
-| [`crates/api`](crates/api) | REST + SSE server (`axum` 0.8), OpenAPI (`/api/openapi.json`), Argon2id cookie sessions + CSRF, `/healthz`, `/readyz`, `/metrics`. |
-| [`crates/worker`](crates/worker) | Role-based worker binary (`scheduler`, `fetch`, `analyze`, `recheck`, `report`, `all`) and `eval_runner` calibration tool. |
+| [`crates/reporting`](crates/reporting) | 7 official reporting & CSIRT notification templates with A4 PDF (Chromium or built-in PDF 1.4 fallback), CSV, and JSON exporters. |
+| [`crates/api`](crates/api) | REST + SSE server (`axum` 0.8), OpenAPI (`/api/openapi.json`), Argon2id cookie sessions + CSRF, `/healthz`, `/readyz`, `/metrics`, and `/api/domains/{id}/cloaking-probe`. |
+| [`crates/worker`](crates/worker) | Role-based worker binary (`scheduler`, `fetch`, `analyze`, `recheck`, `report`, `all`), dynamic CertStream supervisor, dual-profile cloaking evaluator, and `eval_runner` calibration tool. |
 | [`web`](web) | React 18 + Vite + TypeScript + Tailwind CSS v4 + Geist typography + Lucide icons + Recharts + Cytoscape.js. |
 | [`config`](config) | External detection rules (`lexicon.id.yaml` with `term_b64` encoding + optional `lexicon.local.yaml` override, `banks.yaml`, `brands.yaml`, `allowlist.seed.yaml`, `shared_hosts.yaml`). |
 
@@ -130,6 +132,11 @@ MODEL=gpt-4o-mini
 
 # Optional screenshot capture
 CHROMIUM_BIN="C:/Program Files/Google/Chrome/Application/chrome.exe"
+
+# Optional Real-Time CertStream Discovery (opt-in via Admin Console -> CertStream Realtime)
+CERTSTREAM_WS_URL=wss://certstream.calidog.io
+CT_MIN_SCORE=2
+CT_STREAM_DAILY_QUOTA=2000
 ```
 
 ### 2. Run Backend & Frontend
@@ -203,7 +210,7 @@ Latest test-split evaluation ([`eval/report.md`](eval/report.md), 105 held-out s
 
 ## Ringkasan Bahasa Indonesia
 
-**WebSentinel ID** adalah platform *defensive OSINT* dan triase forensik pasif untuk membantu analis memverifikasi bukti situs diduga ilegal (`SHA-256`, tangkapan layar terkompresi di Cloudflare R2, inspektor HTML mentah per baris), memetakan klaster pembayaran/kontak publik, serta menyusun paket laporan resmi ke kanal otoritas Indonesia (`AduanKonten.id`, `AduanNomor.id`, dan `Satgas PASTI OJK`).
+**WebSentinel ID** adalah platform *defensive OSINT* dan triase forensik pasif untuk membantu analis memverifikasi bukti situs diduga ilegal (`SHA-256`, tangkapan layar terkompresi di Cloudflare R2, inspektor HTML mentah per baris), memantau sertifikat TLS secara *real-time* lewat **CertStream** (`prefilter` hemat kuota), mendeteksi teknik **cloaking** (*Desktop* vs *Mobile + Google Referer*), membedakan **injeksi subpath pada domain institusi resmi** (`.go.id`, `.ac.id`, `.sch.id`, `.mil.id`, `.desa.id`, `.or.id`) untuk pelaporan **CSIRT** tanpa memblokir *root domain*, memetakan klaster pembayaran/kontak publik, serta menyusun paket laporan resmi ke kanal otoritas Indonesia (`AduanKonten.id`, `AduanNomor.id`, `Satgas PASTI OJK`, dan **Gov-CSIRT / ID-SIRTII BSSN**).
 
 ---
 
