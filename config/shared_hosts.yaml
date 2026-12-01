@@ -1,0 +1,30 @@
+# Shared hosting and bio-link platforms where reports must reference the exact URL,
+# not the parent registrable domain (FR-2.2).
+shared_hosts:
+  - blogspot.com
+  - wordpress.com
+  - github.io
+  - gitlab.io
+  - netlify.app
+  - vercel.app
+  - pages.dev
+  - web.app
+  - firebaseapp.com
+  - sites.google.com
+  - linktr.ee
+  - heylink.me
+  - taplink.cc
+  - carrd.co
+  - wixsite.com
+  - webflow.io
+  - notion.site
+  - herokuapp.com
+  - fly.dev
+  - railway.app
+  - onrender.com
+  - my.canva.site
+  - biolink.id
+  - s.id
+  - bit.ly
+  - tinyurl.com
+  - t.me

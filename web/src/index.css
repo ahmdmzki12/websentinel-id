@@ -1,0 +1,318 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Geist Variable", "Geist", system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Core "Case File" surface & ink tokens */
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-panel-raised: var(--panel-raised);
+  --color-panel-subtle: var(--panel-subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+
+  /* Brand & interactive tokens */
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-border: var(--brand-border);
+
+  --color-primary-bg: var(--primary-bg);
+  --color-primary-fg: var(--primary-fg);
+  --color-primary-hover: var(--primary-hover);
+
+  /* Semantic verdict & status tokens */
+  --color-v-likely: var(--v-likely);
+  --color-v-likely-bg: var(--v-likely-bg);
+  --color-v-likely-border: var(--v-likely-border);
+
+  --color-v-suspected: var(--v-suspected);
+  --color-v-suspected-bg: var(--v-suspected-bg);
+  --color-v-suspected-border: var(--v-suspected-border);
+
+  --color-v-clear: var(--v-clear);
+  --color-v-clear-bg: var(--v-clear-bg);
+  --color-v-clear-border: var(--v-clear-border);
+
+  --color-v-info: var(--v-info);
+  --color-v-info-bg: var(--v-info-bg);
+  --color-v-info-border: var(--v-info-border);
+
+  --color-v-violet: var(--v-violet);
+  --color-v-violet-bg: var(--v-violet-bg);
+  --color-v-violet-border: var(--v-violet-border);
+
+  /* Radii */
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --radius-tag: 4px;
+}
+
+/* ==========================================================================
+   Light Theme — Archival Case File (warm paper, ink-first contrast)
+   ========================================================================== */
+:root,
+.light {
+  --canvas: #f6f6f4;
+  --panel: #ffffff;
+  --panel-raised: #efefec;
+  --panel-subtle: #f1f1ee;
+  --line: #e2e3df;
+  --line-strong: #c8cac4;
+
+  --ink: #141518;
+  --ink-2: #4b4f58;
+  --ink-3: #666b75;
+
+  --brand: #3b5bdb;
+  --brand-soft: rgba(59, 91, 219, 0.09);
+  --brand-border: rgba(59, 91, 219, 0.28);
+
+  --primary-bg: #141518;
+  --primary-fg: #f6f6f4;
+  --primary-hover: #27292f;
+
+  --v-likely: #c92a2a;
+  --v-likely-bg: rgba(201, 42, 42, 0.08);
+  --v-likely-border: rgba(201, 42, 42, 0.25);
+
+  --v-suspected: #b45309;
+  --v-suspected-bg: rgba(180, 83, 9, 0.09);
+  --v-suspected-border: rgba(180, 83, 9, 0.26);
+
+  --v-clear: #18794e;
+  --v-clear-bg: rgba(24, 121, 78, 0.08);
+  --v-clear-border: rgba(24, 121, 78, 0.25);
+
+  --v-info: #3b5bdb;
+  --v-info-bg: rgba(59, 91, 219, 0.08);
+  --v-info-border: rgba(59, 91, 219, 0.25);
+
+  --v-violet: #6741d9;
+  --v-violet-bg: rgba(103, 65, 217, 0.08);
+  --v-violet-border: rgba(103, 65, 217, 0.25);
+
+  --brand-mark-bg: #141518;
+  --brand-mark-border: #2c2f36;
+  --brand-mark-ink: #f6f6f4;
+  --brand-mark-muted: #5a5f69;
+
+  --overlay-bg: rgba(20, 21, 24, 0.42);
+  --popover-shadow: 0 12px 32px rgba(20, 21, 24, 0.14), 0 2px 6px rgba(20, 21, 24, 0.06);
+
+  --chart-grid: #e8e9e5;
+  --chart-1: #3b5bdb;
+  --chart-2: #0f766e;
+  --chart-3: #b45309;
+  --chart-4: #6741d9;
+  --chart-5: #c92a2a;
+
+  color-scheme: light;
+}
+
+/* ==========================================================================
+   Dark Theme — Forensic Slate (warm neutral charcoal, zero neon bloat)
+   ========================================================================== */
+.dark {
+  --canvas: #0c0d0f;
+  --panel: #131417;
+  --panel-raised: #191b1f;
+  --panel-subtle: #101114;
+  --line: #25272c;
+  --line-strong: #34373d;
+
+  --ink: #ecedef;
+  --ink-2: #a1a5ad;
+  --ink-3: #7a7f88;
+
+  --brand: #7c9cff;
+  --brand-soft: rgba(124, 156, 255, 0.13);
+  --brand-border: rgba(124, 156, 255, 0.34);
+
+  --primary-bg: #ecedef;
+  --primary-fg: #0c0d0f;
+  --primary-hover: #ffffff;
+
+  --v-likely: #f06a6a;
+  --v-likely-bg: rgba(240, 106, 106, 0.12);
+  --v-likely-border: rgba(240, 106, 106, 0.28);
+
+  --v-suspected: #e5a94c;
+  --v-suspected-bg: rgba(229, 169, 76, 0.12);
+  --v-suspected-border: rgba(229, 169, 76, 0.28);
+
+  --v-clear: #4ec48e;
+  --v-clear-bg: rgba(78, 196, 142, 0.12);
+  --v-clear-border: rgba(78, 196, 142, 0.28);
+
+  --v-info: #7c9cff;
+  --v-info-bg: rgba(124, 156, 255, 0.12);
+  --v-info-border: rgba(124, 156, 255, 0.28);
+
+  --v-violet: #a98ce8;
+  --v-violet-bg: rgba(169, 140, 232, 0.12);
+  --v-violet-border: rgba(169, 140, 232, 0.28);
+
+  --brand-mark-bg: #131417;
+  --brand-mark-border: #34373d;
+  --brand-mark-ink: #ecedef;
+  --brand-mark-muted: #52565e;
+
+  --overlay-bg: rgba(6, 7, 9, 0.72);
+  --popover-shadow: 0 18px 44px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.32);
+
+  --chart-grid: #1e2025;
+  --chart-1: #7c9cff;
+  --chart-2: #4ec48e;
+  --chart-3: #e5a94c;
+  --chart-4: #a98ce8;
+  --chart-5: #f06a6a;
+
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-feature-settings: "cv11" 1, "ss01" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--canvas);
+    color: var(--ink);
+    overflow-x: clip;
+  }
+
+  *,
+  *::before,
+  *::after {
+    border-color: var(--line);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  code,
+  pre,
+  kbd,
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  select option {
+    background-color: var(--panel);
+    color: var(--ink);
+  }
+}
+
+/* ==========================================================================
+   Surfaces — flat, 1px hairlines, elevation reserved exclusively for popovers
+   ========================================================================== */
+.surface-panel {
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+}
+
+.surface-subtle {
+  background-color: var(--panel-subtle);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.surface-popover {
+  background-color: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--popover-shadow);
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* Skeleton loading pulse */
+@keyframes surface-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-bar {
+  background: linear-gradient(
+    90deg,
+    var(--panel-subtle) 25%,
+    var(--panel-raised) 50%,
+    var(--panel-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: surface-shimmer 1.5s ease-in-out infinite;
+}
+
+/* Subtle page entrance — single calm motion */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-enter {
+  animation: page-enter 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Hairline scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-3);
+}

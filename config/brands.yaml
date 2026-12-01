@@ -1,0 +1,49 @@
+brands:
+  - name: BCA
+    tokens: ["bca", "bank central asia", "klikbca", "mybca", "bca mobile"]
+    official_domains: ["bca.co.id", "klikbca.com"]
+  - name: BRI
+    tokens: ["bri", "bank rakyat indonesia", "brimo", "ib bri"]
+    official_domains: ["bri.co.id"]
+  - name: BNI
+    tokens: ["bni", "bank negara indonesia", "bni mobile", "wondr bni"]
+    official_domains: ["bni.co.id"]
+  - name: Mandiri
+    tokens: ["bank mandiri", "livin mandiri", "livin by mandiri"]
+    official_domains: ["bankmandiri.co.id"]
+  - name: BSI
+    tokens: ["bank syariah indonesia", "bsi mobile", "byond bsi"]
+    official_domains: ["bankbsi.co.id"]
+  - name: DANA
+    tokens: ["dana kaget", "dompet digital dana", "dana indonesia"]
+    official_domains: ["dana.id"]
+  - name: OVO
+    tokens: ["ovo cash", "ovo points", "ovo indonesia"]
+    official_domains: ["ovo.id"]
+  - name: GoPay
+    tokens: ["gopay", "gojek"]
+    official_domains: ["gojek.com", "gopay.co.id"]
+  - name: ShopeePay
+    tokens: ["shopeepay", "shopee indonesia"]
+    official_domains: ["shopee.co.id"]
+  - name: JNE
+    tokens: ["jne express", "cek resi jne"]
+    official_domains: ["jne.co.id"]
+  - name: J&T
+    tokens: ["j&t express", "jnt express"]
+    official_domains: ["jet.co.id"]
+  - name: Pos Indonesia
+    tokens: ["pos indonesia", "posaja"]
+    official_domains: ["posindonesia.co.id"]
+  - name: DJP Pajak
+    tokens: ["direktorat jenderal pajak", "djp online", "coretax"]
+    official_domains: ["pajak.go.id"]
+  - name: ETLE Korlantas
+    tokens: ["e-tilang", "etle korlantas", "tilang elektronik"]
+    official_domains: ["polri.go.id"]
+  - name: BPJS
+    tokens: ["bpjs kesehatan", "bpjs ketenagakerjaan", "mobile jkn"]
+    official_domains: ["bpjs-kesehatan.go.id", "bpjsketenagakerjaan.go.id"]
+  - name: Komdigi
+    tokens: ["komdigi", "kominfo", "aduankonten"]
+    official_domains: ["komdigi.go.id", "kominfo.go.id", "aduankonten.id"]

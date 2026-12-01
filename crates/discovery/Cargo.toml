@@ -1,0 +1,22 @@
+[package]
+name = "websentinel-discovery"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+websentinel-core = { path = "../core" }
+websentinel-db = { path = "../db" }
+websentinel-extractors = { path = "../extractors" }
+anyhow.workspace = true
+tokio.workspace = true
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+reqwest.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+url.workspace = true
+idna.workspace = true
+metrics.workspace = true
+tokio-tungstenite.workspace = true
+tungstenite.workspace = true

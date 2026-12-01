@@ -1,0 +1,162 @@
+version: "2026-11-28.1"
+terms:
+  # Tier 1 - Slot (strong)
+  - { term_b64: "c2xvdCBnYWNvcg==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content, host] }
+  - { term_b64: "c2l0dXMgc2xvdA==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content, host] }
+  - { term_b64: "ZGFmdGFyIHNsb3Q=", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content, host] }
+  - { term_b64: "c2xvdCBvbmxpbmU=", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c2xvdCBkZW1v", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c2xvdCByZWNlaA==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c2xvdCBnYW1wYW5nIG1lbmFuZw==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "cnRwIGxpdmU=", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Ym9jb3JhbiBzbG90", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "cG9sYSBzbG90", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "cG9sYSBnYWNvcg==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "bWF4d2lu", match_kind: token, tier: 1, category: online_gambling, applies_to: [content, host] }
+  - { term_b64: "c2NhdHRlciBoaXRhbQ==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "YW50aSBydW5na2Fk", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "anAgcGF1cw==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+
+  # Tier 1 - Access & Promo
+  - { term_b64: "bGluayBhbHRlcm5hdGlm", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "bGluayBsb2dpbg==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Ym9udXMgbmV3IG1lbWJlcg==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "ZGVwb3NpdCBwdWxzYSB0YW5wYSBwb3Rvbmdhbg==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "ZGVwbyA1MDAw", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "ZGVwbyhzaXQpP1xzP1xkK1xzPyhrfHJifHJpYnUpPw==", match_kind: regex, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "d2QgY2VwYXQ=", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "YWt1biBwcm8=", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "YWt1biB2aXAgc2xvdA==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+
+  # Tier 1 - Numbers / Lottery
+  - { term_b64: "dG9nZWwgb25saW5l", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "YmFuZGFyIHRvZ2Vs", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content, host] }
+  - { term_b64: "dG9nZWwgaG9uZ2tvbmc=", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "dG9nZWwgc3lkbmV5", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "dG9nZWwgc2luZ2Fwb3Jl", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "dG90byBtYWNhdQ==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "cGFzYXJhbiB0b2dlbA==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+
+  # Tier 1 - Bola & Others
+  - { term_b64: "anVkaSBib2xh", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "YWdlbiBib2xh", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "bWl4IHBhcmxheQ==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c2JvYmV0", match_kind: token, tier: 1, category: online_gambling, applies_to: [content, host] }
+  - { term_b64: "YmFuZGFycQ==", match_kind: token, tier: 1, category: online_gambling, applies_to: [content, host] }
+  - { term_b64: "anVkaSBvbmxpbmU=", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c2l0dXMganVkaQ==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c2FidW5nIGF5YW0=", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+  - { term_b64: "czEyOA==", match_kind: token, tier: 1, category: online_gambling, applies_to: [content, host] }
+  - { term_b64: "c3YzODg=", match_kind: token, tier: 1, category: online_gambling, applies_to: [content, host] }
+  - { term_b64: "dGVtYmFrIGlrYW4=", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [content] }
+
+  # Tier 2 - Game titles
+  - { term_b64: "bWFoam9uZyB3YXlz", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content, host] }
+  - { term_b64: "bWFoam9uZyB3YXlzIDI=", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "bWFoam9uZyB3aW5z", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c3BhY2VtYW4=", match_kind: token, tier: 2, category: online_gambling, applies_to: [content, host] }
+  - { term_b64: "YXZpYXRvcg==", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Z2F0ZXMgb2Ygb2x5bXB1cw==", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Z2F0ZSBvZiBvbHltcHVz", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c3dlZXQgYm9uYW56YQ==", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c3RhcmxpZ2h0IHByaW5jZXNz", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c3VnYXIgcnVzaA==", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "YmlnIGJhc3MgYm9uYW56YQ==", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Z2F0ZXMgb2YgZ2F0b3Qga2FjYQ==", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Zm9ydHVuZSB0aWdlcg==", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Zm9ydHVuZSBveA==", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Zm9ydHVuZSBtb3VzZQ==", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Zm9ydHVuZSByYWJiaXQ=", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Zm9ydHVuZSBkcmFnb24=", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "bHVja3kgbmVrbw==", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "d2lsZCBiYW5kaXRv", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "dHJlYXN1cmVzIG9mIGF6dGVj", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "a29pIGdhdGU=", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+
+  # Tier 2 - Game providers
+  - { term_b64: "cHJhZ21hdGljIHBsYXk=", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "cGcgc29mdA==", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "aGFiYW5lcm8=", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c3BhZGVnYW1pbmc=", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "am9rZXIgZ2FtaW5n", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "bWljcm9nYW1pbmc=", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Y3E5", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "amlsaQ==", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "bm9saW1pdCBjaXR5", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "aGFja3NhdyBnYW1pbmc=", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "cmVsYXggZ2FtaW5n", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c3ByaWJl", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "ZXZvcGxheQ==", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "cGxheXRlY2g=", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+
+  # Tier 2 - Format
+  - { term_b64: "Y3Jhc2ggZ2FtZQ==", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "bGl2ZSBjYXNpbm8=", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "YmFjY2FyYXQ=", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "cm91bGV0dGU=", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c2ljYm8=", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "ZHJhZ29uIHRpZ2Vy", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "YmxhY2tqYWNr", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "ZG9taW5vIHFx", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Y2Fwc2Egc3VzdW4=", match_kind: phrase, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c3BvcnRzYm9vaw==", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "cGFybGF5", match_kind: token, tier: 2, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Z2Fjb3I=", match_kind: token, tier: 2, category: online_gambling, applies_to: [content, host] }
+
+  # Tier 3 - Ambiguous (gated by FR-4.9)
+  - { term_b64: "c2xvdA==", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "c2NhdHRlcg==", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "d2lsZA==", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "ZnJlZSBzcGlu", match_kind: phrase, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "amFja3BvdA==", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "anA=", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "cnRw", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "dG90bw==", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Ym9sYQ==", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "cG9rZXI=", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Y2FzaW5v", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "bWFoam9uZw==", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "ZG9taW5v", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "YmFuZGFy", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "YWdlbg==", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Ym9udXM=", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "ZGVwb3NpdA==", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "d2l0aGRyYXc=", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "ZGVwbw==", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "d2Q=", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "aG9raQ==", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "Y3Vhbg==", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "NGQ=", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "M2Q=", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+  - { term_b64: "MmQ=", match_kind: token, tier: 3, category: online_gambling, applies_to: [content] }
+
+  # Search queries (applies_to = search_query)
+  - { term_b64: "c2l0dXMgc2xvdCBnYWNvciBoYXJpIGluaQ==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+  - { term_b64: "cnRwIGxpdmUgaGFyaSBpbmk=", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+  - { term_b64: "bGluayBhbHRlcm5hdGlmIHNsb3Q=", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+  - { term_b64: "ZGFmdGFyIG1haGpvbmcgd2F5cw==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+  - { term_b64: "Ym9jb3JhbiBzcGFjZW1hbg==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+  - { term_b64: "dG9nZWwgaG9uZ2tvbmcgaGFyaSBpbmk=", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+  - { term_b64: "ZGVwb3NpdCBwdWxzYSB0YW5wYSBwb3Rvbmdhbg==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+  - { term_b64: "bG9naW4gc2JvYmV0", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+  - { term_b64: "c2l0dXMganVkaSBib2xhIHJlc21p", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+  - { term_b64: "c2xvdCB0aGFpbGFuZCBnYWNvciBtYXh3aW4=", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+  - { term_b64: "c2l0ZTouYWMuaWQgc2xvdCBnYWNvcg==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+  - { term_b64: "c2l0ZTouZ28uaWQgc2xvdCBnYWNvcg==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+  - { term_b64: "c2l0ZToub3IuaWQgc2xvdDg4", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+  - { term_b64: "c2l0ZTouc2NoLmlkIHRvZ2VsIG9ubGluZQ==", match_kind: phrase, tier: 1, category: online_gambling, applies_to: [search_query] }
+
+  # Phishing & Scam signals
+  - { term: "verifikasi akun", match_kind: phrase, tier: 2, category: phishing, applies_to: [content] }
+  - { term: "akun anda diblokir", match_kind: phrase, tier: 1, category: phishing, applies_to: [content] }
+  - { term: "konfirmasi segera", match_kind: phrase, tier: 2, category: phishing, applies_to: [content] }
+  - { term: "klaim hadiah", match_kind: phrase, tier: 2, category: phishing, applies_to: [content] }
+  - { term: "selamat anda menang", match_kind: phrase, tier: 1, category: phishing, applies_to: [content] }
+  - { term: "paket tertahan", match_kind: phrase, tier: 1, category: phishing, applies_to: [content] }
+  - { term: "cek resi", match_kind: phrase, tier: 3, category: phishing, applies_to: [content] }
+  - { term: "e-tilang", match_kind: phrase, tier: 2, category: phishing, applies_to: [content] }
+  - { term: "investasi profit harian", match_kind: phrase, tier: 1, category: illegal_investment, applies_to: [content] }
+  - { term: "robot trading", match_kind: phrase, tier: 2, category: illegal_investment, applies_to: [content] }
+  - { term: "lowongan kerja tanpa modal", match_kind: phrase, tier: 1, category: online_scam, applies_to: [content] }
+  - { term: "tugas like", match_kind: phrase, tier: 2, category: online_scam, applies_to: [content] }
+  - { term: "pinjaman cepat tanpa bi checking", match_kind: phrase, tier: 1, category: illegal_lending, applies_to: [content] }

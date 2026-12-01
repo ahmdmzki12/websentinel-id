@@ -1,0 +1,18 @@
+[package]
+name = "websentinel-extractors"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+websentinel-core = { path = "../core" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+chrono.workspace = true
+scraper.workspace = true
+aho-corasick.workspace = true
+regex.workspace = true
+unicode-normalization.workspace = true
+url.workspace = true
+sha2.workspace = true

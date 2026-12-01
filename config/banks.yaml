@@ -1,0 +1,73 @@
+banks:
+  - provider: BCA
+    aliases: ["bca", "bank central asia", "bca digital", "blu bca"]
+    min_digits: 10
+    max_digits: 10
+  - provider: BRI
+    aliases: ["bri", "bank rakyat indonesia", "briva"]
+    min_digits: 12
+    max_digits: 15
+  - provider: BNI
+    aliases: ["bni", "bank negara indonesia"]
+    min_digits: 10
+    max_digits: 10
+  - provider: MANDIRI
+    aliases: ["mandiri", "bank mandiri"]
+    min_digits: 13
+    max_digits: 13
+  - provider: BSI
+    aliases: ["bsi", "bank syariah indonesia"]
+    min_digits: 10
+    max_digits: 10
+  - provider: CIMB
+    aliases: ["cimb", "cimb niaga"]
+    min_digits: 12
+    max_digits: 14
+  - provider: DANAMON
+    aliases: ["danamon", "bank danamon"]
+    min_digits: 10
+    max_digits: 12
+  - provider: PERMATA
+    aliases: ["permata", "bank permata"]
+    min_digits: 10
+    max_digits: 12
+  - provider: BTN
+    aliases: ["btn", "bank btn"]
+    min_digits: 12
+    max_digits: 16
+  - provider: SEABANK
+    aliases: ["seabank", "sea bank"]
+    min_digits: 10
+    max_digits: 12
+  - provider: JAGO
+    aliases: ["bank jago", "jago"]
+    min_digits: 10
+    max_digits: 12
+  - provider: NEO
+    aliases: ["bank neo", "neobank", "bnc"]
+    min_digits: 10
+    max_digits: 16
+  - provider: OCBC
+    aliases: ["ocbc", "ocbc nisp"]
+    min_digits: 10
+    max_digits: 12
+  - provider: MAYBANK
+    aliases: ["maybank", "bii"]
+    min_digits: 10
+    max_digits: 12
+  - provider: PANIN
+    aliases: ["panin", "bank panin"]
+    min_digits: 10
+    max_digits: 12
+
+ewallets:
+  - provider: DANA
+    aliases: ["dana"]
+  - provider: OVO
+    aliases: ["ovo"]
+  - provider: GOPAY
+    aliases: ["gopay", "go-pay", "go pay"]
+  - provider: LINKAJA
+    aliases: ["linkaja", "link aja"]
+  - provider: SHOPEEPAY
+    aliases: ["shopeepay", "shopee pay"]

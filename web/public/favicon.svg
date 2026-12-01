@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <style>
+    .bg { fill: #0C0D0F; }
+    .frame { stroke: #34373D; }
+    .mark { stroke: #ECEDEF; }
+    .notch { fill: #7C9CFF; }
+    @media (prefers-color-scheme: light) {
+      .bg { fill: #141518; }
+      .frame { stroke: #2D3036; }
+      .mark { stroke: #F6F6F4; }
+      .notch { fill: #7C9CFF; }
+    }
+  </style>
+  <!-- Notched forensic dossier silhouette -->
+  <path class="bg" d="M12 6H44L58 20V52C58 55.3137 55.3137 58 52 58H12C8.68629 58 6 55.3137 6 52V12C6 8.68629 8.68629 6 12 6Z" />
+  <path class="frame" d="M12 7H43.5858L57 20.4142V52C57 54.7614 54.7614 57 52 57H12C9.23858 57 7 54.7614 7 52V12C7 9.23858 9.23858 7 12 7Z" stroke-width="2" />
+  <!-- Folded corner tab accent -->
+  <path class="notch" d="M44 6L58 20H47C45.3431 20 44 18.6569 44 17V6Z" />
+  <!-- Geometric W + baseline rule monogram -->
+  <path class="mark" d="M16.5 24L22.5 42L29.5 27.5L36.5 42L42.5 24" stroke-width="4.2" stroke-linecap="square" stroke-linejoin="miter" />
+  <rect x="16.5" y="48" width="16" height="2.8" rx="1.4" fill="#7C9CFF" />
+  <rect x="36.5" y="48" width="11" height="2.8" rx="1.4" fill="#52565E" />
+</svg>

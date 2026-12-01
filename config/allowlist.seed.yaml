@@ -1,0 +1,29 @@
+entries:
+  - { pattern: "go.id", match_kind: suffix, reason: "Domain resmi instansi pemerintah Indonesia" }
+  - { pattern: "ac.id", match_kind: suffix, reason: "Domain resmi perguruan tinggi Indonesia" }
+  - { pattern: "sch.id", match_kind: suffix, reason: "Domain resmi sekolah Indonesia" }
+  - { pattern: "mil.id", match_kind: suffix, reason: "Domain resmi militer Indonesia" }
+  - { pattern: "desa.id", match_kind: suffix, reason: "Domain resmi pemerintahan desa Indonesia" }
+  - { pattern: "aduankonten.id", match_kind: suffix, reason: "Kanal aduan resmi Komdigi" }
+  - { pattern: "aduannomor.id", match_kind: suffix, reason: "Kanal aduan nomor resmi Komdigi" }
+  - { pattern: "bca.co.id", match_kind: suffix, reason: "Domain resmi Bank Central Asia" }
+  - { pattern: "bri.co.id", match_kind: suffix, reason: "Domain resmi Bank Rakyat Indonesia" }
+  - { pattern: "bni.co.id", match_kind: suffix, reason: "Domain resmi Bank Negara Indonesia" }
+  - { pattern: "bankmandiri.co.id", match_kind: suffix, reason: "Domain resmi Bank Mandiri" }
+  - { pattern: "bankbsi.co.id", match_kind: suffix, reason: "Domain resmi Bank Syariah Indonesia" }
+  - { pattern: "dana.id", match_kind: suffix, reason: "Domain resmi DANA" }
+  - { pattern: "ovo.id", match_kind: suffix, reason: "Domain resmi OVO" }
+  - { pattern: "gojek.com", match_kind: suffix, reason: "Domain resmi Gojek" }
+  - { pattern: "tokopedia.com", match_kind: suffix, reason: "Marketplace resmi Indonesia" }
+  - { pattern: "shopee.co.id", match_kind: suffix, reason: "Marketplace resmi Indonesia" }
+  - { pattern: "kompas.com", match_kind: suffix, reason: "Media berita arus utama Indonesia" }
+  - { pattern: "detik.com", match_kind: suffix, reason: "Media berita arus utama Indonesia" }
+  - { pattern: "tempo.co", match_kind: suffix, reason: "Media berita arus utama Indonesia" }
+  - { pattern: "antaranews.com", match_kind: suffix, reason: "Kantor berita nasional Indonesia" }
+  - { pattern: "cnnindonesia.com", match_kind: suffix, reason: "Media berita arus utama Indonesia" }
+  - { pattern: "toto.co.id", match_kind: suffix, reason: "Perusahaan sanitair resmi TOTO Indonesia" }
+  - { pattern: "dominos.co.id", match_kind: suffix, reason: "Restoran resmi Domino's Pizza Indonesia" }
+  - { pattern: "wikipedia.org", match_kind: suffix, reason: "Ensiklopedia publik" }
+  - { pattern: "google.com", match_kind: suffix, reason: "Platform teknologi besar" }
+  - { pattern: "youtube.com", match_kind: suffix, reason: "Platform video besar" }
+  - { pattern: "github.com", match_kind: exact, reason: "Platform repositori kode (halaman utama)" }

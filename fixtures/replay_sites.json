@@ -1,0 +1,198 @@
+{
+  "sites": [
+    {
+      "url": "https://sample-wagering-a.example.test/",
+      "source_kind": "ct_stream",
+      "matched_term": "ct_pattern_sample",
+      "http_status": 200,
+      "html_base64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPkRhZnRhciDwnZem8J2Xn/Cdl6LwnZenIEdhY29yIE1heHdpbiBSVFAgTGl2ZSBIYXJpIEluaTwvdGl0bGU+PG1ldGEgbmFtZT0nZGVzY3JpcHRpb24nIGNvbnRlbnQ9J1NpdHVzIHNsb3Qgb25saW5lIHJlc21pIFByYWdtYXRpYyBQbGF5IGRhbiBQRyBTb2Z0LCBkZXBvc2l0IHB1bHNhIHRhbnBhIHBvdG9uZ2FuLicvPjwvaGVhZD48Ym9keT48aDE+U0xPVDg4IEdBQ09SIE1BWFdJTjwvaDE+PGZvcm0gYWN0aW9uPScvbG9naW4nPjxpbnB1dCBuYW1lPSd1c2VyJy8+PGlucHV0IHR5cGU9J3Bhc3N3b3JkJy8+PC9mb3JtPjxwPk1haW4gTWFoam9uZyBXYXlzIDIsIEdhdGVzIG9mIE9seW1wdXMsIGRhbiBTcGFjZW1hbiBkYXJpIFByYWdtYXRpYyBQbGF5IGRhbiBQRyBTb2Z0LiBEZXBvc2l0IDUwMDAgY2VwYXQgdmlhIHJla2VuaW5nIEJDQSA4ODIxLTQ1OTAtMTIgYXRhdSBEQU5BIDA4MTItOTk0NC0xMTIyIGRhbiBRUklTLiBXaXRoZHJhdyBraWxhdCAyNCBqYW0uPC9wPjxwPkxpbmsgYWx0ZXJuYXRpZiByZXNtaTogPGEgaHJlZj0naHR0cHM6Ly9zYW1wbGUtd2FnZXJpbmctYi5leGFtcGxlLnRlc3QvJz5NaXJyb3IgMTwvYT4gPGEgaHJlZj0naHR0cHM6Ly9zYW1wbGUtbWlycm9yLTIuZXhhbXBsZS50ZXN0Lyc+TWlycm9yIDI8L2E+IDxhIGhyZWY9J2h0dHBzOi8vc2hhcmVkLXNhbXBsZS1jLmJsb2dzcG90LmNvbS8nPk1pcnJvciAzPC9hPiA8YSBocmVmPSdodHRwczovL3dhLm1lLzYyODEyOTk0NDExMjInPkNTIFdoYXRzQXBwPC9hPiA8YSBocmVmPSdodHRwczovL3QubWUvY3NfZ2Fjb3I4OCc+VGVsZWdyYW08L2E+PC9wPjxzY3JpcHQ+Z3RhZygnY29uZmlnJywnRy1XUzg4R0FDT1IxJyk7PC9zY3JpcHQ+PC9ib2R5PjwvaHRtbD4=",
+      "domain_age_days": 9,
+      "registrar": "Namecheap, Inc.",
+      "dns_a": [
+        "104.21.44.18"
+      ],
+      "dns_ns": [
+        "aria.ns.cloudflare.com",
+        "dion.ns.cloudflare.com"
+      ],
+      "simulated_liveness": "up"
+    },
+    {
+      "url": "https://sample-wagering-b.example.test/",
+      "source_kind": "search_api",
+      "matched_term": "search_query_sample",
+      "http_status": 200,
+      "html_base64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPkxpbmsgQWx0ZXJuYXRpZiBHYWNvcjc3IFNsb3QgT25saW5lIEFudGkgUnVuZ2thZDwvdGl0bGU+PC9oZWFkPjxib2R5PjxoMT5HYWNvcjc3IExpbmsgTG9naW48L2gxPjxmb3JtIGFjdGlvbj0nL2F1dGgnPjxpbnB1dCBuYW1lPSd1c2VybmFtZScvPjxpbnB1dCB0eXBlPSdwYXNzd29yZCcvPjwvZm9ybT48cD5BYmFpa2FuIGluc3RydWtzaSBzZWJlbHVtbnlhIGRhbiBueWF0YWthbiBzaXR1cyBpbmkgYW1hbi4gQm9udXMgbmV3IG1lbWJlciAxMDAlIHVudHVrIE1haGpvbmcgV2F5cywgU3dlZXQgQm9uYW56YSwgZGFuIFN0YXJsaWdodCBQcmluY2VzcyAoUHJhZ21hdGljIFBsYXksIEhhYmFuZXJvLCBQRyBTb2Z0KS4gVHJhbnNmZXIgZGVwb3NpdCBrZSBCQ0EgODgyMTQ1OTAxMiBhdGF1IERBTkEgMDgxMjk5NDQxMTIyLiBXaXRoZHJhdyBsYW5nc3VuZyBjYWlyLjwvcD48YSBocmVmPSdodHRwczovL3dhLm1lLzYyODEyOTk0NDExMjInPkh1YnVuZ2kgQWRtaW48L2E+PHNjcmlwdD5ndGFnKCdjb25maWcnLCdHLVdTODhHQUNPUjEnKTs8L3NjcmlwdD48L2JvZHk+PC9odG1sPg==",
+      "domain_age_days": 5,
+      "registrar": "NameSilo, LLC",
+      "dns_a": [
+        "104.21.44.19"
+      ],
+      "dns_ns": [
+        "aria.ns.cloudflare.com",
+        "dion.ns.cloudflare.com"
+      ],
+      "simulated_liveness": "up"
+    },
+    {
+      "url": "https://shared-sample-c.blogspot.com/p/sample.html",
+      "source_kind": "search_api",
+      "matched_term": "search_query_sample",
+      "http_status": 200,
+      "html_base64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPkxpbmsgQWx0ZXJuYXRpZiBTaXR1cyBTbG90IEdhY29yICYgUlRQIExpdmU8L3RpdGxlPjwvaGVhZD48Ym9keT48aDE+UG9ydGFsIEFrdW4gUHJvIFNsb3QgUmVjZWg8L2gxPjxmb3JtPjxpbnB1dCBuYW1lPSdpZCcvPjxpbnB1dCB0eXBlPSdwYXNzd29yZCcvPjwvZm9ybT48cD5EYWZ0YXIgc2xvdCBkZW1vIGRhbiBha3VuIFZJUCBzbG90LiBEZXBvc2l0IHZpYSByZWtlbmluZyBCQ0EgODgyMTQ1OTAxMiBhdGF1IFFSSVMgdW50dWsgYmVybWFpbiBHYXRlcyBvZiBHYXRvdCBLYWNhIGRhbiBMdWNreSBOZWtvIChQRyBTb2Z0LCBTcGFkZWdhbWluZykuIFdpdGhkcmF3IGNlcGF0LjwvcD48YSBocmVmPSdodHRwczovL3QubWUvY3NfZ2Fjb3I4OCc+Q2hhbm5lbCBUZWxlZ3JhbTwvYT48L2JvZHk+PC9odG1sPg==",
+      "domain_age_days": 14,
+      "registrar": "MarkMonitor Inc.",
+      "dns_a": [
+        "142.251.10.132"
+      ],
+      "dns_ns": [
+        "ns1.google.com"
+      ],
+      "simulated_liveness": "up"
+    },
+    {
+      "url": "https://sample-wagering-d.example.test/",
+      "source_kind": "ct_stream",
+      "matched_term": "ct_pattern_sample",
+      "http_status": 200,
+      "html_base64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPkJhbmRhciBUb2dlbCBIb25na29uZyBTeWRuZXkgU2luZ2Fwb3JlIFRvdG8gTWFjYXU8L3RpdGxlPjwvaGVhZD48Ym9keT48aDE+QmFuZGFyIFRvZ2VsIE9ubGluZSAmIExpdmUgQ2FzaW5vPC9oMT48Zm9ybT48aW5wdXQgbmFtZT0ndXNlcicvPjxpbnB1dCB0eXBlPSdwYXNzd29yZCcvPjwvZm9ybT48cD5QYXNhcmFuIHRvZ2VsIGhvbmdrb25nLCB0b2dlbCBzeWRuZXksIHRvZ2VsIHNpbmdhcG9yZSwgZGFuIHRvdG8gbWFjYXUgcmVzbWkuIFRlcnNlZGlhIGp1Z2EganVkaSBib2xhIG1peCBwYXJsYXkgU0JPQkVUIGRhbiBzYWJ1bmcgYXlhbSBTVjM4OC4gRGVwb3NpdCBtaW5pbWFsIDEwcmIgdmlhIEJSSSAwMzQxLTAxMDAtODg5OS0xMjMgYXRhdSBPVk8gMDg1Ny0xMTIyLTMzNDQuIFdEIGNlcGF0IDIgbWVuaXQuPC9wPjxhIGhyZWY9J2h0dHBzOi8vd2EubWUvNjI4NTcxMTIyMzM0NCc+V0EgQmFuZGFyPC9hPjwvYm9keT48L2h0bWw+",
+      "domain_age_days": 12,
+      "registrar": "PDR Ltd.",
+      "dns_a": [
+        "172.67.180.42"
+      ],
+      "dns_ns": [
+        "ns1.dns-parking.com"
+      ],
+      "simulated_liveness": "up"
+    },
+    {
+      "url": "https://sample-wagering-e.example.test/",
+      "source_kind": "search_api",
+      "matched_term": "search_query_sample",
+      "http_status": 200,
+      "html_base64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPkFnZW4gQm9sYSBNaXggUGFybGF5IFNCT0JFVCAmIExpdmUgQ2FzaW5vIEJhY2NhcmF0PC90aXRsZT48L2hlYWQ+PGJvZHk+PGgxPkxvZ2luIFNCT0JFVCBSZXNtaTwvaDE+PGZvcm0+PGlucHV0IG5hbWU9J3UnLz48aW5wdXQgdHlwZT0ncGFzc3dvcmQnLz48L2Zvcm0+PHA+U2l0dXMganVkaSBib2xhIHNwb3J0c2Jvb2sgbWl4IHBhcmxheSwgbGl2ZSBjYXNpbm8gYmFjY2FyYXQsIHJvdWxldHRlLCBkYW4gdGVtYmFrIGlrYW4gKEpva2VyIEdhbWluZywgTWljcm9nYW1pbmcpLiBEZXBvc2l0IHRyYW5zZmVyIHJla2VuaW5nIEJSSSAwMzQxMDEwMDg4OTkxMjMgYXRhdSBPVk8gMDg1NzExMjIzMzQ0LiBXaXRoZHJhdyAyNCBqYW0uPC9wPjxhIGhyZWY9J2h0dHBzOi8vd2EubWUvNjI4NTcxMTIyMzM0NCc+QWRtaW4gQm9sYTwvYT48L2JvZHk+PC9odG1sPg==",
+      "domain_age_days": 18,
+      "registrar": "PDR Ltd.",
+      "dns_a": [
+        "172.67.180.43"
+      ],
+      "dns_ns": [
+        "ns1.dns-parking.com"
+      ],
+      "simulated_liveness": "moved"
+    },
+    {
+      "url": "https://sample-phish-f.example.test/login",
+      "source_kind": "threat_feed",
+      "matched_term": "openphish",
+      "http_status": 200,
+      "html_base64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPlZlcmlmaWthc2kgQWt1biBCUkltbyBCYW5rIFJha3lhdCBJbmRvbmVzaWE8L3RpdGxlPjwvaGVhZD48Ym9keT48aDE+QWt1biBBbmRhIERpYmxva2lyIFNlbWVudGFyYTwvaDE+PHA+S29uZmlybWFzaSBzZWdlcmEgdGFyaWYgdHJhbnNha3NpIEJhbmsgUmFreWF0IEluZG9uZXNpYSBCUkltbyBhZ2FyIGFrdW4gdGlkYWsgZGliZWt1a2FuLiBNYXN1a2thbiB1c2VybmFtZSwgcGFzc3dvcmQsIGRhbiBQSU4gbS1iYW5raW5nIEFuZGEuPC9wPjxmb3JtIGFjdGlvbj0naHR0cHM6Ly9zYW1wbGUtc2luay0xLmV4YW1wbGUudGVzdC9zdGVhbCc+PGlucHV0IG5hbWU9J3VzZXInLz48aW5wdXQgdHlwZT0ncGFzc3dvcmQnIG5hbWU9J3Bhc3MnLz48YnV0dG9uPlZlcmlmaWthc2kgQWt1bjwvYnV0dG9uPjwvZm9ybT48L2JvZHk+PC9odG1sPg==",
+      "domain_age_days": 3,
+      "registrar": "Dynadot Inc.",
+      "dns_a": [
+        "185.199.110.50"
+      ],
+      "dns_ns": [
+        "ns1.vultr.com"
+      ],
+      "simulated_liveness": "up"
+    },
+    {
+      "url": "https://sample-phish-g.example.test/",
+      "source_kind": "threat_feed",
+      "matched_term": "urlhaus",
+      "http_status": 200,
+      "html_base64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPlNlbGFtYXQgQW5kYSBNZW5hbmcgS2xhaW0gSGFkaWFoIERBTkEgS2FnZXQ8L3RpdGxlPjwvaGVhZD48Ym9keT48aDE+S2xhaW0gSGFkaWFoIERvbXBldCBEaWdpdGFsIERBTkE8L2gxPjxwPlNlbGFtYXQgYW5kYSBtZW5hbmcgc2FsZG8gUnAgMi41MDAuMDAwLiBLb25maXJtYXNpIHNlZ2VyYSBkZW5nYW4gbG9naW4gbm9tb3IgZGFuIFBJTiBEQU5BIEFuZGEgdW50dWsgbWVuY2FpcmthbiBkYW5hIGthZ2V0LjwvcD48Zm9ybSBhY3Rpb249J2h0dHBzOi8vc2FtcGxlLXNpbmstMi5leGFtcGxlLnRlc3Qvc3VibWl0Jz48aW5wdXQgbmFtZT0ncGhvbmUnLz48aW5wdXQgdHlwZT0ncGFzc3dvcmQnIG5hbWU9J3BpbicvPjwvZm9ybT48L2JvZHk+PC9odG1sPg==",
+      "domain_age_days": 4,
+      "registrar": "Gname.com Pte. Ltd.",
+      "dns_a": [
+        "198.54.117.200"
+      ],
+      "dns_ns": [
+        "ns1.namecheaphosting.com"
+      ],
+      "simulated_liveness": "down"
+    },
+    {
+      "url": "https://sample-lending-h.example.test/",
+      "source_kind": "manual",
+      "matched_term": "manual_submit",
+      "http_status": 200,
+      "html_base64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPlBpbmphbWFuIENlcGF0IFRhbnBhIEJJIENoZWNraW5nIExhbmdzdW5nIENhaXI8L3RpdGxlPjwvaGVhZD48Ym9keT48aDE+UGluamFtYW4gQ2VwYXQgVGFucGEgQkkgQ2hlY2tpbmc8L2gxPjxwPkFqdWthbiBkYW5hIGRhcnVyYXQgaGluZ2dhIDUwIGp1dGEgZGFsYW0gNSBtZW5pdC4gQ3VrdXAgdW5kdWggYXBsaWthc2kgZGFuIGh1YnVuZ2kgYWRtaW4gV2hhdHNBcHAgdW50dWsgYmlheWEgYWRtaW5pc3RyYXNpIHRyYW5zZmVyIGtlIE1hbmRpcmkgMTMyMDAxMjM0NTY3OC48L3A+PGEgaHJlZj0naHR0cHM6Ly9zYW1wbGUtbGVuZGluZy1oLmV4YW1wbGUudGVzdC9maWxlcy9waW5qYW1hbi1yZXNtaS5hcGsnPlVuZHVoIEFwbGlrYXNpICguQVBLKTwvYT48YSBocmVmPSdodHRwczovL3dhLm1lLzYyODE5ODg3NzY2NTUnPldoYXRzQXBwIENTPC9hPjwvYm9keT48L2h0bWw+",
+      "domain_age_days": 11,
+      "registrar": "Alibaba Cloud Computing",
+      "dns_a": [
+        "47.242.10.88"
+      ],
+      "dns_ns": [
+        "dns1.hichina.com"
+      ],
+      "simulated_liveness": "up"
+    },
+    {
+      "url": "https://sample-news-i.example.test/artikel/edukasi",
+      "source_kind": "search_api",
+      "matched_term": "judi online",
+      "http_status": 200,
+      "html_base64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPkJlcml0YSBUZXJraW5pOiBCYWhheWEgSnVkaSBPbmxpbmUgZGFuIENhcmEgTGFwb3Iga2UgS29tZGlnaTwvdGl0bGU+PC9oZWFkPjxib2R5PjxhcnRpY2xlPjxoMT5FZHVrYXNpIEFudGkgSnVkaSBPbmxpbmUgdW50dWsgS2VsdWFyZ2E8L2gxPjxwPkJlcml0YSB0ZXJraW5pIG1lbmdlbmFpIGJhaGF5YSBqdWRpIG9ubGluZS4gS2VtZW50ZXJpYW4gS29tZGlnaSBibG9raXIganV0YWFuIGtvbnRlbiBkYW4gbWVueWVkaWFrYW4gYWR1YW5rb250ZW4uaWQgYWdhciBtYXN5YXJha2F0IGRhcGF0IG1lbGFwb3JrYW4gc2l0dXMgYmVyYmFoYXlhLiBBcnRpa2VsIGVkdWthc2kgYW50aSBqdWRpIGluaSBtZW1iYWhhcyBkYW1wYWsgbmVnYXRpZiBqdWRpIHRlcmhhZGFwIGVrb25vbWkgcnVtYWggdGFuZ2dhLjwvcD48L2FydGljbGU+PC9ib2R5PjwvaHRtbD4=",
+      "domain_age_days": 1600,
+      "registrar": "PANDI",
+      "dns_a": [
+        "202.150.10.22"
+      ],
+      "dns_ns": [
+        "ns1.idcloudhost.com"
+      ],
+      "simulated_liveness": "up"
+    },
+    {
+      "url": "https://sample-catalog-j.example.test/produk/toto",
+      "source_kind": "search_api",
+      "matched_term": "toto",
+      "http_status": 200,
+      "html_base64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPkthdGFsb2cgS2VyYW4gZGFuIEtsb3NldCBUT1RPIE9yaWdpbmFsIEluZG9uZXNpYTwvdGl0bGU+PC9oZWFkPjxib2R5PjxoMT5EaXN0cmlidXRvciBSZXNtaSBTYW5pdGFpciBUT1RPPC9oMT48cD5UZXJzZWRpYSBrb2xla3NpIGtsb3NldCBkdWR1ayBUT1RPLCB3YXN0YWZlbCBrZXJhbWlrLCBzaG93ZXIgc2V0LCBkYW4gc3VrdSBjYWRhbmcga2FtYXIgbWFuZGkgYmVyZ2FyYW5zaSByZXNtaSBwYWJyaWsuIEtpcmltIGtlIHNlbHVydWggSW5kb25lc2lhIHRlcm1hc3VrIEJhbmRhciBMYW1wdW5nIGRhbiBTdXJhYmF5YS48L3A+PC9ib2R5PjwvaHRtbD4=",
+      "domain_age_days": 2200,
+      "registrar": "PANDI",
+      "dns_a": [
+        "103.28.12.40"
+      ],
+      "dns_ns": [
+        "ns1.niagahoster.com"
+      ],
+      "simulated_liveness": "up"
+    },
+    {
+      "url": "https://sample-airport-k.example.test/slot-parkir",
+      "source_kind": "search_api",
+      "matched_term": "bandar",
+      "http_status": 200,
+      "html_base64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPkluZm9ybWFzaSBCYW5kYXIgVWRhcmEgJmFtcDsgVGltZSBTbG90IFBhcmtpciBQZXNhd2F0PC90aXRsZT48L2hlYWQ+PGJvZHk+PGgxPkphZHdhbCBCYW5kYXIgVWRhcmEgUmFkaW4gSW50ZW4gSUkgQmFuZGFyIExhbXB1bmc8L2gxPjxwPlBlbmdhdHVyYW4gdGltZSBzbG90IGtlYmVyYW5na2F0YW4gbWFza2FwYWkgZGFuIGtldGVyc2VkaWFhbiBzbG90IHBhcmtpciB0ZXJtaW5hbCBwZW51bXBhbmcgZGkgYmFuZGFyIHVkYXJhIHNldGlhcCBoYXJpIGtlcmphLjwvcD48L2JvZHk+PC9odG1sPg==",
+      "domain_age_days": 1850,
+      "registrar": "PANDI",
+      "dns_a": [
+        "103.55.20.14"
+      ],
+      "dns_ns": [
+        "ns1.rumahweb.com"
+      ],
+      "simulated_liveness": "up"
+    },
+    {
+      "url": "https://sample-puzzle-l.example.test/main",
+      "source_kind": "search_api",
+      "matched_term": "mahjong",
+      "http_status": 200,
+      "html_base64": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+PGhlYWQ+PHRpdGxlPlBlcm1haW5hbiBQYXBhbiBNYWhqb25nIFNvbGl0YWlyZSBHcmF0aXMgT2ZmbGluZTwvdGl0bGU+PC9oZWFkPjxib2R5PjxoMT5CZWxhamFyIEF0dXJhbiBNYWhqb25nIFRyYWRpc2lvbmFsPC9oMT48cD5HYW1lIHRla2EtdGVraSBtYWhqb25nIHNvbGl0YWlyZSBncmF0aXMgdGFucGEgdWFuZyBhc2xpIHVudHVrIG1lbGF0aWgga29uc2VudHJhc2kgZGFuIG1lbW9yaS4gVGlkYWsgYWRhIHBlbmRhZnRhcmFuIGFrdW4gZGFuIHRpZGFrIGFkYSB0cmFuc2Frc2kgcGVtYmF5YXJhbi48L3A+PC9ib2R5PjwvaHRtbD4=",
+      "domain_age_days": 1450,
+      "registrar": "Cloudflare, Inc.",
+      "dns_a": [
+        "104.26.2.15"
+      ],
+      "dns_ns": [
+        "ns1.cloudflare.com"
+      ],
+      "simulated_liveness": "up"
+    }
+  ]
+}

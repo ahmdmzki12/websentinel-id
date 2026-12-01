@@ -1,0 +1,72 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/db",
+    "crates/discovery",
+    "crates/fetcher",
+    "crates/extractors",
+    "crates/llm",
+    "crates/reporting",
+    "crates/api",
+    "crates/worker",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["ahmdmzki12"]
+
+[workspace.dependencies]
+anyhow = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+futures = "0.3"
+async-trait = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
+sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "chrono", "json", "migrate", "bigdecimal", "rust_decimal"] }
+rust_decimal = { version = "1", features = ["serde-float"] }
+redis = { version = "0.27", features = ["tokio-comp", "connection-manager", "streams"] }
+axum = { version = "0.8", features = ["macros", "ws"] }
+axum-extra = { version = "0.10", features = ["cookie"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "trace", "compression-gzip", "set-header", "limit"] }
+utoipa = { version = "5", features = ["axum_extras", "chrono", "uuid"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli", "json", "charset", "http2", "stream"] }
+url = "2"
+idna = "1"
+psl = "2"
+sha2 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+scraper = "0.22"
+aho-corasick = "1"
+regex = "1"
+unicode-normalization = "0.1"
+argon2 = "0.5"
+rand = "0.8"
+jsonschema = "0.29"
+csv = "1"
+clap = { version = "4", features = ["derive"] }
+dotenvy = "0.15"
+metrics = "0.24"
+metrics-exporter-prometheus = "0.16"
+hickory-resolver = "0.24"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = "0.26"
+webpki-roots = "0.26"
+x509-parser = "0.16"
+tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
+tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
+hmac = "0.12"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+proptest = "1"
+wiremock = "0.6"

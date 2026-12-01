@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" fill="none">
+  <rect width="1200" height="280" rx="14" fill="#0C0D0F" />
+  <rect x="0.5" y="0.5" width="1199" height="279" rx="13.5" stroke="#25272C" />
+
+  <!-- Subtle architectural dossier grid lines -->
+  <line x1="0" y1="56" x2="1200" y2="56" stroke="#191B1F" stroke-width="1" />
+  <line x1="0" y1="224" x2="1200" y2="224" stroke="#191B1F" stroke-width="1" />
+  <line x1="88" y1="0" x2="88" y2="280" stroke="#191B1F" stroke-width="1" />
+  <line x1="1112" y1="0" x2="1112" y2="280" stroke="#191B1F" stroke-width="1" />
+
+  <!-- Top metadata bar -->
+  <text x="116" y="34" fill="#7A7F88" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" letter-spacing="1.4">CASE-FILE OSINT WORKBENCH</text>
+  <text x="1084" y="34" text-anchor="end" fill="#7A7F88" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" letter-spacing="1">RUST · REACT · POSTGRESQL · CLOUDFLARE R2</text>
+
+  <!-- Brand Mark (Notched Dossier Monogram) -->
+  <g transform="translate(116, 94) scale(1.45)">
+    <path fill="#131417" d="M12 6H44L58 20V52C58 55.3137 55.3137 58 52 58H12C8.68629 58 6 55.3137 6 52V12C6 8.68629 8.68629 6 12 6Z" />
+    <path stroke="#34373D" stroke-width="2" d="M12 7H43.5858L57 20.4142V52C57 54.7614 54.7614 57 52 57H12C9.23858 57 7 54.7614 7 52V12C7 9.23858 9.23858 7 12 7Z" />
+    <path fill="#7C9CFF" d="M44 6L58 20H47C45.3431 20 44 18.6569 44 17V6Z" />
+    <path stroke="#ECEDEF" stroke-width="4.2" stroke-linecap="square" stroke-linejoin="miter" d="M16.5 24L22.5 42L29.5 27.5L36.5 42L42.5 24" />
+    <rect x="16.5" y="48" width="16" height="2.8" rx="1.4" fill="#7C9CFF" />
+    <rect x="36.5" y="48" width="11" height="2.8" rx="1.4" fill="#52565E" />
+  </g>
+
+  <!-- Wordmark & Tagline -->
+  <text x="234" y="138" fill="#ECEDEF" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="44" font-weight="600" letter-spacing="-1.1">WebSentinel ID</text>
+  <text x="234" y="172" fill="#A1A5AD" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="400">Defensive OSINT, passive forensic triage, and regulatory report packaging.</text>
+
+  <!-- Right-side compact pipeline specification -->
+  <g transform="translate(824, 96)">
+    <rect width="260" height="88" rx="8" fill="#131417" stroke="#25272C" />
+    <text x="16" y="26" fill="#7A7F88" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" letter-spacing="0.8">PASSIVE EVIDENCE PIPELINE</text>
+    <circle cx="22" cy="48" r="3.5" fill="#7C9CFF" />
+    <text x="34" y="52" fill="#ECEDEF" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">HTTP GET + SHA-256 + R2</text>
+    <circle cx="22" cy="70" r="3.5" fill="#4EC48E" />
+    <text x="34" y="74" fill="#A1A5AD" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">Human-in-the-loop review</text>
+  </g>
+
+  <!-- Bottom status bar -->
+  <text x="116" y="256" fill="#7A7F88" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">PASSIVE ONLY · ZERO EXPLOITATION · MIT LICENSE</text>
+  <text x="1084" y="256" text-anchor="end" fill="#7C9CFF" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">v0.1.0</text>
+</svg>

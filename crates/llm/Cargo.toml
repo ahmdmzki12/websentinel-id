@@ -1,0 +1,17 @@
+[package]
+name = "websentinel-llm"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+websentinel-core = { path = "../core" }
+websentinel-extractors = { path = "../extractors" }
+anyhow.workspace = true
+thiserror.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+reqwest.workspace = true
+jsonschema.workspace = true
+tracing.workspace = true

@@ -1,0 +1,46 @@
+# Rust build artifacts & backups
+/target/
+**/*.rs.bk
+
+# Frontend dependencies & build outputs
+/web/node_modules/
+/web/dist/
+/web/.vite/
+/.pnpm-store/
+*.tsbuildinfo
+
+# Local environment secrets & certificates (keep .env.example tracked)
+/.env
+/env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.crt
+
+# Collected forensic evidence, generated datasets, internal docs & local rules
+/evidence/
+/evidence/**
+/eval/dataset.jsonl
+/config/lexicon.local.yaml
+/PRD.md
+/DESIGN.md
+*.sqlite
+*.db
+
+# Logs, temporary & scratch files
+*.log
+/logs/
+/tmp/
+/scratch/
+*.tmp
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
