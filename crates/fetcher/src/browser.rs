@@ -104,7 +104,7 @@ pub async fn capture_with_chromium(
         .arg(format!("--screenshot={}", shot_path.display()))
         .arg(url);
 
-    let status_res = tokio::time::timeout(Duration::from_secs(25), cmd.status())
+    let _status_res = tokio::time::timeout(Duration::from_secs(25), cmd.status())
         .await
         .context("chromium screenshot timed out")?
         .context("failed invoking chromium binary")?;
@@ -117,8 +117,6 @@ pub async fn capture_with_chromium(
             }
             _ => (None, "jpg"),
         }
-    } else if !status_res.success() {
-        (None, "jpg")
     } else {
         (None, "jpg")
     };

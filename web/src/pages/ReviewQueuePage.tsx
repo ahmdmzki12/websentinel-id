@@ -1,8 +1,15 @@
 import React, { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, RefreshCw, SkipForward, X } from "lucide-react";
+import { ArrowRight, Check, FilePlus2, RefreshCw, SkipForward, X } from "lucide-react";
 import { apiFetch } from "@/api/client";
-import type { DomainDetailResponse, DomainRow, UserRole } from "@/api/types";
+import type {
+  ChannelTemplate,
+  DomainDetailResponse,
+  DomainRow,
+  ReportRow,
+  UserRole,
+} from "@/api/types";
 import { EvidenceCard } from "@/components/EvidenceCard";
 import { Button } from "@/components/ui/button";
 import { DataStateBox } from "@/components/ui/dialog";
@@ -50,8 +57,16 @@ export function ReviewQueuePage({ userRole }: { userRole: UserRole }) {
   const [notes, setNotes] = useState("");
   const [correctedCat, setCorrectedCat] = useState("");
   const [addAllowlist, setAddAllowlist] = useState(false);
-  const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
+  const [channel, setChannel] = useState("aduankonten_web");
+  const [channelAutoSetForId, setChannelAutoSetForId] = useState<number | null>(null);
+  const [targetDraftId, setTargetDraftId] = useState("");
+  const [feedback, setFeedback] = useState<{
+    kind: "ok" | "err";
+    msg: string;
+    showReportsLink?: boolean;
+  } | null>(null);
 
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const canReview = userRole === "admin" || userRole === "reviewer";
 
@@ -85,6 +100,50 @@ export function ReviewQueuePage({ userRole }: { userRole: UserRole }) {
     enabled: selectedId !== null,
   });
 
+  const channelsQ = useQuery({
+    queryKey: ["report-channels"],
+    queryFn: () => apiFetch<ChannelTemplate[]>("/api/reports/channels"),
+    enabled: canReview,
+  });
+
+  const reportsQ = useQuery({
+    queryKey: ["reports"],
+    queryFn: () => apiFetch<ReportRow[]>("/api/reports"),
+    enabled: canReview,
+  });
+
+  const editableReports = (reportsQ.data ?? []).filter(
+    (r) => r.status === "draft" || r.status === "ready",
+  );
+
+  useEffect(() => {
+    if (!targetDraftId && editableReports.length > 0) {
+      setTargetDraftId(String(editableReports[0].id));
+    } else if (targetDraftId && !editableReports.some((r) => String(r.id) === targetDraftId)) {
+      setTargetDraftId(editableReports.length > 0 ? String(editableReports[0].id) : "");
+    }
+  }, [editableReports, targetDraftId]);
+
+  useEffect(() => {
+    if (detailQ.data && channelAutoSetForId !== detailQ.data.domain.id) {
+      setChannelAutoSetForId(detailQ.data.domain.id);
+      if (detailQ.data.domain.is_institutional) {
+        setChannel("csirt_notice");
+      } else if (channel === "csirt_notice") {
+        setChannel("aduankonten_web");
+      }
+    }
+  }, [detailQ.data, channelAutoSetForId, channel]);
+
+  const invalidateReviewQueries = () => {
+    qc.invalidateQueries({ queryKey: ["review-queue"] });
+    qc.invalidateQueries({ queryKey: ["overview"] });
+    qc.invalidateQueries({ queryKey: ["domains"] });
+    qc.invalidateQueries({ queryKey: ["confirmed-domains"] });
+    qc.invalidateQueries({ queryKey: ["reports"] });
+    qc.invalidateQueries({ queryKey: ["report-detail"] });
+  };
+
   const reviewMutation = useMutation({
     mutationFn: (decision: "confirm" | "reject" | "need_info") =>
       apiFetch(`/api/domains/${selectedId}/reviews`, {
@@ -103,15 +162,61 @@ export function ReviewQueuePage({ userRole }: { userRole: UserRole }) {
           : decision === "reject"
             ? "Penolakan"
             : "Permintaan fetch ulang";
-      setFeedback({ kind: "ok", msg: `Keputusan ${lbl} tercatat dan diaudit.` });
+      setFeedback({
+        kind: "ok",
+        msg:
+          decision === "confirm"
+            ? "Domain dikonfirmasi dan siap dikemas ke Paket Laporan."
+            : `Keputusan ${lbl} tercatat dan diaudit.`,
+        showReportsLink: decision === "confirm",
+      });
       setNotes("");
       setCorrectedCat("");
       setAddAllowlist(false);
-      qc.invalidateQueries({ queryKey: ["review-queue"] });
-      qc.invalidateQueries({ queryKey: ["overview"] });
-      qc.invalidateQueries({ queryKey: ["domains"] });
+      invalidateReviewQueries();
     },
     onError: (e: Error) => setFeedback({ kind: "err", msg: `Gagal menyimpan keputusan: ${e.message}` }),
+  });
+
+  const confirmAndReportMutation = useMutation({
+    mutationFn: async (existingReportId?: number) => {
+      if (!selectedId) throw new Error("Pilih domain terlebih dahulu.");
+      const domainId = selectedId;
+      await apiFetch(`/api/domains/${domainId}/reviews`, {
+        method: "POST",
+        body: JSON.stringify({
+          decision: "confirm",
+          corrected_category: correctedCat || null,
+          notes: notes.trim() || "Di-ACC untuk pelaporan",
+          add_to_allowlist: false,
+        }),
+      });
+      if (existingReportId) {
+        return apiFetch<ReportRow>(`/api/reports/${existingReportId}/items`, {
+          method: "POST",
+          body: JSON.stringify({ domain_id: domainId }),
+        });
+      }
+      return apiFetch<ReportRow>("/api/reports", {
+        method: "POST",
+        body: JSON.stringify({
+          domain_ids: [domainId],
+          channel,
+          title: null,
+        }),
+      });
+    },
+    onSuccess: (rep) => {
+      setNotes("");
+      setCorrectedCat("");
+      setAddAllowlist(false);
+      invalidateReviewQueries();
+      navigate(`/reports?selected=${rep.id}`);
+    },
+    onError: (e: Error) => {
+      invalidateReviewQueries();
+      setFeedback({ kind: "err", msg: `Gagal mengemas ke paket laporan: ${e.message}` });
+    },
   });
 
   const bulkClusterMutation = useMutation({
@@ -123,15 +228,26 @@ export function ReviewQueuePage({ userRole }: { userRole: UserRole }) {
           notes: notes.trim() || "Aksi massal klaster",
         }),
       }),
-    onSuccess: (res) => {
+    onSuccess: (res, payload) => {
       setFeedback({
         kind: "ok",
         msg: `Aksi massal klaster selesai: ${res.reviewed_count} domain diperbarui.`,
+        showReportsLink: payload.decision === "confirm" && res.reviewed_count > 0,
       });
-      qc.invalidateQueries({ queryKey: ["review-queue"] });
-      qc.invalidateQueries({ queryKey: ["overview"] });
+      invalidateReviewQueries();
     },
   });
+
+  const isSubmitting = reviewMutation.isPending || confirmAndReportMutation.isPending;
+  const channelOptions =
+    (channelsQ.data ?? []).length > 0
+      ? (channelsQ.data ?? []).map((c) => ({ value: c.channel, label: c.display_name }))
+      : [{ value: "aduankonten_web", label: "AduanKonten.id (Web Komdigi)" }];
+  const isBlockingChannel =
+    channel === "aduankonten_web" || channel === "aduankonten_wa" || channel === "stop_judol_wa";
+  const showInstitutionalGuardrail = Boolean(
+    detailQ.data?.domain.is_institutional && isBlockingChannel,
+  );
 
   // Keyboard triage shortcuts: J/K move, A or C confirm, R reject
   useEffect(() => {
@@ -150,17 +266,17 @@ export function ReviewQueuePage({ userRole }: { userRole: UserRole }) {
         e.preventDefault();
         const prev = items[Math.max(idx - 1, 0)];
         if (prev) setSelectedId(prev.id);
-      } else if ((key === "a" || key === "c") && canReview && selectedId && !reviewMutation.isPending) {
+      } else if ((key === "a" || key === "c") && canReview && selectedId && !isSubmitting) {
         e.preventDefault();
         reviewMutation.mutate("confirm");
-      } else if (key === "r" && canReview && selectedId && !reviewMutation.isPending) {
+      } else if (key === "r" && canReview && selectedId && !isSubmitting) {
         e.preventDefault();
         reviewMutation.mutate("reject");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [items, selectedId, canReview, reviewMutation]);
+  }, [items, selectedId, canReview, isSubmitting, reviewMutation]);
 
   return (
     <div className="space-y-5">
@@ -215,7 +331,18 @@ export function ReviewQueuePage({ userRole }: { userRole: UserRole }) {
           tone={feedback.kind === "err" ? "likely" : "clear"}
           onDismiss={() => setFeedback(null)}
         >
-          {feedback.msg}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{feedback.msg}</span>
+            {feedback.showReportsLink && (
+              <Link
+                to="/reports?create=1"
+                className="inline-flex items-center gap-1 font-medium text-brand hover:underline shrink-0"
+              >
+                <span>Buka Paket Laporan</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
+          </div>
         </NoticeBanner>
       )}
 
@@ -317,24 +444,36 @@ export function ReviewQueuePage({ userRole }: { userRole: UserRole }) {
                         <Button
                           variant="default"
                           shortcut="A"
-                          disabled={reviewMutation.isPending}
+                          disabled={isSubmitting}
                           onClick={() => reviewMutation.mutate("confirm")}
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>Konfirmasi</span>
                         </Button>
                         <Button
+                          variant="secondary"
+                          disabled={isSubmitting}
+                          onClick={() => confirmAndReportMutation.mutate(undefined)}
+                        >
+                          <FilePlus2 className="w-3.5 h-3.5" />
+                          <span>
+                            {confirmAndReportMutation.isPending
+                              ? "Membuat paket..."
+                              : "Konfirmasi & buat laporan"}
+                          </span>
+                        </Button>
+                        <Button
                           variant="danger"
                           shortcut="R"
-                          disabled={reviewMutation.isPending}
+                          disabled={isSubmitting}
                           onClick={() => reviewMutation.mutate("reject")}
                         >
                           <X className="w-3.5 h-3.5" />
                           <span>Tolak / FP</span>
                         </Button>
                         <Button
-                          variant="secondary"
-                          disabled={reviewMutation.isPending}
+                          variant="outline"
+                          disabled={isSubmitting}
                           onClick={() => reviewMutation.mutate("need_info")}
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
@@ -386,6 +525,58 @@ export function ReviewQueuePage({ userRole }: { userRole: UserRole }) {
                           Tambahkan ke allowlist resmi jika ditolak
                         </label>
                       </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-line space-y-2.5">
+                      <div className="flex flex-wrap items-end gap-2.5">
+                        <div className="w-full sm:w-64">
+                          <Label htmlFor="rq-report-channel">Kanal untuk &ldquo;Konfirmasi &amp; buat laporan&rdquo;</Label>
+                          <Select
+                            id="rq-report-channel"
+                            value={channel}
+                            onValueChange={setChannel}
+                            options={channelOptions}
+                            ariaLabel="Kanal paket laporan"
+                          />
+                        </div>
+                        {editableReports.length > 0 && (
+                          <>
+                            <div className="w-full sm:w-60">
+                              <Label htmlFor="rq-add-draft">Atau masukkan ke draft yang ada</Label>
+                              <Select
+                                id="rq-add-draft"
+                                value={targetDraftId}
+                                onValueChange={setTargetDraftId}
+                                options={editableReports.map((r) => ({
+                                  value: String(r.id),
+                                  label: `${r.report_no} (${r.item_count} situs)`,
+                                }))}
+                                ariaLabel="Pilih draft laporan yang ada"
+                              />
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={!targetDraftId || isSubmitting}
+                              onClick={() => confirmAndReportMutation.mutate(Number(targetDraftId))}
+                            >
+                              <FilePlus2 className="w-3.5 h-3.5" />
+                              <span>Konfirmasi &amp; tambah ke draft</span>
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                      {showInstitutionalGuardrail && (
+                        <NoticeBanner tone="suspected">
+                          Domain institusi resmi (
+                          {detailQ.data.domain.institution_kind
+                            ? `.${detailQ.data.domain.institution_kind}`
+                            : "CSIRT"}
+                          ) — disarankan memakai kanal{" "}
+                          <strong>Notifikasi Insiden CSIRT / Pengelola IT</strong> agar root domain
+                          tidak ikut diblokir.
+                        </NoticeBanner>
+                      )}
                     </div>
 
                     {detailQ.data.domain.cluster_id && (

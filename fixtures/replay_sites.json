@@ -1,7 +1,7 @@
 {
   "sites": [
     {
-      "url": "https://sample-wagering-a.example.test/",
+      "url": "https://sample-wagering-a.test/",
       "source_kind": "ct_stream",
       "matched_term": "ct_pattern_sample",
       "http_status": 200,
@@ -18,7 +18,7 @@
       "simulated_liveness": "up"
     },
     {
-      "url": "https://sample-wagering-b.example.test/",
+      "url": "https://sample-wagering-b.test/",
       "source_kind": "search_api",
       "matched_term": "search_query_sample",
       "http_status": 200,
@@ -51,7 +51,7 @@
       "simulated_liveness": "up"
     },
     {
-      "url": "https://sample-wagering-d.example.test/",
+      "url": "https://sample-wagering-d.test/",
       "source_kind": "ct_stream",
       "matched_term": "ct_pattern_sample",
       "http_status": 200,
@@ -67,7 +67,7 @@
       "simulated_liveness": "up"
     },
     {
-      "url": "https://sample-wagering-e.example.test/",
+      "url": "https://sample-wagering-e.test/",
       "source_kind": "search_api",
       "matched_term": "search_query_sample",
       "http_status": 200,
@@ -83,7 +83,7 @@
       "simulated_liveness": "moved"
     },
     {
-      "url": "https://sample-phish-f.example.test/login",
+      "url": "https://sample-phish-f.test/login",
       "source_kind": "threat_feed",
       "matched_term": "openphish",
       "http_status": 200,
@@ -99,7 +99,7 @@
       "simulated_liveness": "up"
     },
     {
-      "url": "https://sample-phish-g.example.test/",
+      "url": "https://sample-phish-g.test/",
       "source_kind": "threat_feed",
       "matched_term": "urlhaus",
       "http_status": 200,
@@ -115,7 +115,7 @@
       "simulated_liveness": "down"
     },
     {
-      "url": "https://sample-lending-h.example.test/",
+      "url": "https://sample-lending-h.test/",
       "source_kind": "manual",
       "matched_term": "manual_submit",
       "http_status": 200,
@@ -131,7 +131,7 @@
       "simulated_liveness": "up"
     },
     {
-      "url": "https://sample-news-i.example.test/artikel/edukasi",
+      "url": "https://sample-news-i.test/artikel/edukasi",
       "source_kind": "search_api",
       "matched_term": "judi online",
       "http_status": 200,
@@ -147,7 +147,7 @@
       "simulated_liveness": "up"
     },
     {
-      "url": "https://sample-catalog-j.example.test/produk/toto",
+      "url": "https://sample-catalog-j.test/produk/toto",
       "source_kind": "search_api",
       "matched_term": "toto",
       "http_status": 200,
@@ -163,7 +163,7 @@
       "simulated_liveness": "up"
     },
     {
-      "url": "https://sample-airport-k.example.test/slot-parkir",
+      "url": "https://sample-airport-k.test/slot-parkir",
       "source_kind": "search_api",
       "matched_term": "bandar",
       "http_status": 200,
@@ -179,7 +179,7 @@
       "simulated_liveness": "up"
     },
     {
-      "url": "https://sample-puzzle-l.example.test/main",
+      "url": "https://sample-puzzle-l.test/main",
       "source_kind": "search_api",
       "matched_term": "mahjong",
       "http_status": 200,

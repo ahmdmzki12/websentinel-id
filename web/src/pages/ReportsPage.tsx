@@ -146,7 +146,9 @@ export function ReportsPage({ userRole }: { userRole: UserRole }) {
   const [selectedId, setSelectedId] = useState<number | null>(
     Number(searchParams.get("selected")) || null,
   );
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(
+    () => searchParams.get("create") === "1",
+  );
   const [pickedDomainIds, setPickedDomainIds] = useState<number[]>([]);
   const [newChannel, setNewChannel] = useState("aduankonten_web");
   const [newTitle, setNewTitle] = useState("");

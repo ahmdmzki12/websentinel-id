@@ -219,10 +219,9 @@ pub fn score_heuristics(
     }
 
     // J3: Validated payment identifier with deposit/rekening/transfer context (+20) and QRIS (+5)
-    let has_payment_context = lower_combined.contains("deposit")
-        || lower_combined.contains("rekening")
-        || lower_combined.contains("transfer")
-        || lower_combined.contains("depo");
+    let has_payment_context = ["deposit", "rekening", "transfer", "depo"]
+        .iter()
+        .any(|w| crate::entities::contains_word(&lower_combined, w));
     if has_payment_entity && has_payment_context {
         gambling_score += 20;
         let pay = ctx.entities.iter().find(|e| e.kind.is_payment()).unwrap();

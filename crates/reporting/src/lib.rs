@@ -4,7 +4,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::process::Stdio;
 use utoipa::ToSchema;
-use websentinel_core::{CloakingSummary, Reason, ReportChannel, institution_label};
+use websentinel_core::{
+    CloakingSummary, EntityKind, Liveness, Reason, ReportChannel, ReportStatus, Verdict,
+    institution_label,
+};
 use websentinel_db::models::{EntityRow, ReportRow};
 use websentinel_db::repo::ReportItemDetail;
 
@@ -426,6 +429,55 @@ pub fn export_csv(bundle: &ReportBundle) -> Result<Vec<u8>> {
     Ok(wtr.into_inner()?)
 }
 
+fn report_status_label_id(status: ReportStatus) -> &'static str {
+    match status {
+        ReportStatus::Draft => "Draft",
+        ReportStatus::Ready => "Siap Kirim",
+        ReportStatus::Submitted => "Terkirim",
+        ReportStatus::Acknowledged => "Diterima Kanal",
+        ReportStatus::Actioned => "Ditindaklanjuti",
+        ReportStatus::Rejected => "Ditolak Kanal",
+        ReportStatus::Closed => "Selesai",
+    }
+}
+
+fn liveness_label_id(liveness: Liveness) -> &'static str {
+    match liveness {
+        Liveness::Unknown => "Belum Diketahui",
+        Liveness::Up => "Aktif (Up)",
+        Liveness::Down => "Tidak Aktif (Down)",
+        Liveness::BlockedSuspected => "Diduga Diblokir",
+        Liveness::Moved => "Pindah Domain",
+    }
+}
+
+fn entity_kind_label_id(kind: EntityKind) -> &'static str {
+    match kind {
+        EntityKind::BankAccount => "Rekening Bank",
+        EntityKind::Ewallet => "Dompet Digital",
+        EntityKind::Qris => "QRIS",
+        EntityKind::Phone => "Nomor Telepon",
+        EntityKind::Whatsapp => "WhatsApp",
+        EntityKind::Telegram => "Telegram",
+        EntityKind::Email => "Email",
+        EntityKind::CryptoAddress => "Dompet Kripto",
+        EntityKind::AnalyticsId => "Analytics ID",
+        EntityKind::FaviconHash => "Favicon Hash",
+        EntityKind::Ip => "Alamat IP",
+        EntityKind::Nameserver => "Nameserver",
+    }
+}
+
+fn verdict_css_class(verdict: Option<Verdict>) -> &'static str {
+    match verdict {
+        Some(Verdict::Likely) => "badge-likely",
+        Some(Verdict::Suspected) => "badge-suspected",
+        Some(Verdict::Low) => "badge-low",
+        Some(Verdict::Benign) => "badge-benign",
+        None => "badge-neutral",
+    }
+}
+
 /// Render clean A4 HTML dossier for Chromium print-to-pdf or printable preview.
 pub fn render_report_html(bundle: &ReportBundle) -> String {
     let esc = |s: &str| {
@@ -435,24 +487,127 @@ pub fn render_report_html(bundle: &ReportBundle) -> String {
             .replace('"', "&quot;")
     };
     let tpl = channel_template(bundle.report.channel);
-    let is_csirt = bundle.report.channel == ReportChannel::CsirtNotice;
-    let doc_heading = if is_csirt {
-        format!(
-            "Notifikasi Insiden Keamanan Siber (CSIRT) — {}",
-            esc(&bundle.report.report_no)
-        )
+    let is_csirt = bundle.report.channel == ReportChannel::CsirtNotice
+        || bundle.items.iter().any(|i| i.is_institutional);
+    let doc_eyebrow = if is_csirt {
+        "WEBSENTINEL ID · NOTIFIKASI INSIDEN KEAMANAN SIBER (CSIRT)"
     } else {
-        format!(
-            "WebSentinel ID - Paket Bukti Laporan {}",
-            esc(&bundle.report.report_no)
-        )
-    };
-    let csirt_banner_html = if is_csirt {
-        "<div class='csirt-warn'><strong>PERHATIAN — JANGAN BLOKIR ROOT DOMAIN INSTITUSI:</strong> Temuan ini merupakan indikasi injeksi subpath/halaman pada situs resmi institusi. Tindakan yang direkomendasikan adalah <strong>pembersihan subpath terinjeksi</strong>, audit CMS/plugin/.htaccess, rotasi kredensial, dan permintaan re-crawl Google Search Console oleh tim IT / CSIRT pengelola domain.</div>"
-    } else {
-        ""
+        "WEBSENTINEL ID · BERKAS BUKTI DIGITAL TERVERIFIKASI"
     };
 
+    let max_score = bundle
+        .items
+        .iter()
+        .filter_map(|i| i.risk_score)
+        .max()
+        .unwrap_or(0);
+    let cloaked_count = bundle.items.iter().filter(|i| i.is_cloaked).count();
+
+    let csirt_banner_html = if is_csirt {
+        let extra_note = bundle
+            .report
+            .payload
+            .get("rekomendasi_mitigasi")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| format!("<p class='csirt-extra'><strong>Catatan Analis:</strong> {}</p>", esc(s)))
+            .unwrap_or_default();
+        format!(
+            "<section class='csirt-warn'>\
+               <div class='csirt-title'>PERHATIAN — JANGAN BLOKIR ROOT DOMAIN INSTITUSI</div>\
+               <p>Temuan ini merupakan indikasi injeksi subpath/halaman pada situs resmi institusi. Tindakan yang direkomendasikan bagi tim IT / CSIRT pengelola domain:</p>\
+               <ol class='csirt-steps'>\
+                 <li><strong>Jangan memblokir root domain</strong> agar layanan publik dan akademik tetap berjalan normal.</li>\
+                 <li>Periksa dan hapus file/subpath terinjeksi, aturan <code>.htaccess</code> / Nginx rewrite cloaking, serta plugin/tema CMS rentan.</li>\
+                 <li>Lakukan rotasi kredensial admin CMS, database, FTP/SSH, dan audit log akses server.</li>\
+                 <li>Ajukan pembersihan cache dan <em>re-crawl</em> melalui Google Search Console setelah pemulihan selesai.</li>\
+               </ol>\
+               {extra_note}\
+             </section>"
+        )
+    } else {
+        String::new()
+    };
+
+    // Build payload metadata rows from channel template fields + extra keys
+    let mut payload_rows = String::new();
+    let mut rendered_keys = std::collections::HashSet::new();
+    for field in &tpl.fields {
+        rendered_keys.insert(field.key.as_str());
+        if let Some(val) = bundle
+            .report
+            .payload
+            .get(&field.key)
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            payload_rows.push_str(&format!(
+                "<tr><th>{}</th><td>{}</td></tr>",
+                esc(&field.label),
+                esc(val)
+            ));
+        }
+    }
+    if let Some(obj) = bundle.report.payload.as_object() {
+        for (k, v) in obj {
+            if rendered_keys.contains(k.as_str()) {
+                continue;
+            }
+            if let Some(s) = v.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                payload_rows.push_str(&format!(
+                    "<tr><th>{}</th><td>{}</td></tr>",
+                    esc(k),
+                    esc(s)
+                ));
+            }
+        }
+    }
+    let ext_ref_row = bundle
+        .report
+        .external_ref
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|r| format!("<tr><th>Nomor Tiket Kanal</th><td class='mono'>{}</td></tr>", esc(r)))
+        .unwrap_or_default();
+
+    // Quick index table rows
+    let mut index_rows = String::new();
+    for (idx, item) in bundle.items.iter().enumerate() {
+        let target = item.url.as_deref().unwrap_or(&item.site_key);
+        let mut flags = Vec::new();
+        if item.is_cloaked {
+            flags.push("Cloaking");
+        }
+        if item.is_institutional {
+            flags.push("Institusi");
+        }
+        let flag_text = if flags.is_empty() {
+            "-".to_string()
+        } else {
+            flags.join(", ")
+        };
+        index_rows.push_str(&format!(
+            "<tr>\
+               <td class='mono num'>{}</td>\
+               <td class='mono wrap'>{}</td>\
+               <td>{}</td>\
+               <td class='mono num'><strong>{}</strong>/100</td>\
+               <td>{}</td>\
+               <td>{}</td>\
+             </tr>",
+            idx + 1,
+            esc(target),
+            esc(item.category.label_id()),
+            item.risk_score.unwrap_or(0),
+            esc(liveness_label_id(item.liveness)),
+            esc(&flag_text)
+        ));
+    }
+
+    // Detailed per-domain evidence cards
     let mut rows_html = String::new();
     for (idx, item) in bundle.items.iter().enumerate() {
         let mut reasons_li = String::new();
@@ -460,25 +615,33 @@ pub fn render_report_html(bundle: &ReportBundle) -> String {
             for r in reasons.iter().take(6) {
                 let loc_tag = match (r.line_number, r.dom_selector.as_deref(), r.verified_in_snapshot) {
                     (Some(ln), Some(sel), _) => {
-                        format!(" <span class='loc'>[Terverifikasi HTML Baris #{} · &lt;{}&gt;]</span>", ln, esc(sel))
+                        format!(" <span class='loc'>[Baris #{} · &lt;{}&gt;]</span>", ln, esc(sel))
                     }
                     (Some(ln), None, _) => {
-                        format!(" <span class='loc'>[Terverifikasi HTML Baris #{}]</span>", ln)
+                        format!(" <span class='loc'>[Baris #{}]</span>", ln)
                     }
                     (None, Some(sel), true) => {
-                        format!(" <span class='loc'>[Terverifikasi {}]</span>", esc(sel))
+                        format!(" <span class='loc'>[{}]</span>", esc(sel))
                     }
                     (_, _, true) => " <span class='loc'>[Terverifikasi Snapshot]</span>".to_string(),
                     _ => String::new(),
                 };
                 reasons_li.push_str(&format!(
-                    "<li><strong>{}</strong> (+{}){loc_tag}: &ldquo;{}&rdquo;</li>",
+                    "<li><div class='ind-head'><span class='ind-sig'>{}</span> <span class='ind-wt'>+{}</span>{loc_tag}</div><div class='ind-quote'>&ldquo;{}&rdquo;</div></li>",
                     esc(&r.signal),
                     r.weight,
                     esc(&r.excerpt)
                 ));
             }
         }
+        let reasons_block = if reasons_li.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "<div class='sub-label'>Indikator &amp; Kutipan Bukti</div><ul class='ind-list'>{reasons_li}</ul>"
+            )
+        };
+
         let cloak_html = if item.is_cloaked {
             if let Some(cs) = item
                 .cloaking_summary
@@ -486,7 +649,7 @@ pub fn render_report_html(bundle: &ReportBundle) -> String {
                 .and_then(|v| serde_json::from_value::<CloakingSummary>(v.clone()).ok())
             {
                 format!(
-                    "<p class='cloak'><strong>Bukti Cloaking (Desktop vs Mobile + Google Referer):</strong> Desktop HTTP {} (skor {}) &rarr; Mobile+Google Ref HTTP {} (skor {}) | SimHash dist: {} | Pemicu: {}</p>",
+                    "<div class='cloak'><strong>Bukti Cloaking (Desktop vs Mobile + Google Referer):</strong> Desktop HTTP {} (skor {}) &rarr; Mobile+Google Ref HTTP {} (skor {}) · SimHash dist: {} · Pemicu: <code>{}</code></div>",
                     cs.desktop_http_status.map(|s| s.to_string()).unwrap_or_else(|| "-".into()),
                     cs.desktop_score.map(|s| s.to_string()).unwrap_or_else(|| "-".into()),
                     cs.mobile_http_status.map(|s| s.to_string()).unwrap_or_else(|| "-".into()),
@@ -495,109 +658,582 @@ pub fn render_report_html(bundle: &ReportBundle) -> String {
                     esc(&cs.trigger_reasons.join(", "))
                 )
             } else {
-                "<p class='cloak'><strong>Bukti Cloaking:</strong> Respons profil Desktop berbeda signifikan dibandingkan Mobile + Google Referer.</p>".to_string()
+                "<div class='cloak'><strong>Bukti Cloaking:</strong> Respons profil Desktop berbeda signifikan dibandingkan Mobile + Google Referer.</div>".to_string()
             }
         } else {
             String::new()
         };
+
         let inst_tag = item
             .institution_kind
             .as_deref()
-            .map(|k| format!(" <span class='inst'>[{}]</span>", esc(institution_label(k))))
+            .map(|k| format!(" <span class='inst'>{}</span>", esc(institution_label(k))))
             .unwrap_or_default();
+
+        let verdict_text = item.verdict.map(|v| v.label_id()).unwrap_or("Belum Dinilai");
+        let verdict_cls = verdict_css_class(item.verdict);
+        let cluster_text = item
+            .cluster_id
+            .map(|c| format!("#{c}"))
+            .unwrap_or_else(|| "-".into());
+        let summary_block = item
+            .analysis_summary
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| format!("<p class='analysis-sum'>{}</p>", esc(s)))
+            .unwrap_or_default();
+
         let shot_html = bundle
             .screenshots
             .get(&item.snapshot_id)
             .map(|data_uri| {
                 format!(
-                    "<figure class='shot'><img src='{data_uri}' alt='Tangkapan layar bukti {}' /><figcaption>Bukti Visual Web (SHA-256: {})</figcaption></figure>",
+                    "<figure class='shot'><img src='{data_uri}' alt='Tangkapan layar bukti {}' /><figcaption>Bukti Visual Web · SHA-256: {}</figcaption></figure>",
                     esc(&item.site_key),
                     esc(item.screenshot_sha256_hex.as_deref().unwrap_or("-"))
                 )
             })
             .unwrap_or_default();
+
         rows_html.push_str(&format!(
-            "<div class='item'><h3>{}. {}{}</h3>\
-             <p class='meta'>URL: {} | Kategori: {} | Skor: {}/100 | Ditemukan: {}</p>\
-             {}\
-             <p class='hash'>SHA-256 HTML: {}<br/>SHA-256 Teks: {}<br/>SHA-256 Screenshot: {}</p>\
-             <p>{}</p>\
-             <ul>{}</ul>{}</div>",
-            idx + 1,
-            esc(&item.site_key),
-            inst_tag,
-            esc(item.url.as_deref().unwrap_or(&item.site_key)),
-            esc(item.category.label_id()),
-            item.risk_score.unwrap_or(0),
-            esc(&format_wib(item.first_seen_at)),
-            cloak_html,
-            esc(item.html_sha256_hex.as_deref().unwrap_or("-")),
-            esc(item.text_sha256_hex.as_deref().unwrap_or("-")),
-            esc(item.screenshot_sha256_hex.as_deref().unwrap_or("Tidak ada")),
-            esc(item.analysis_summary.as_deref().unwrap_or("")),
-            reasons_li,
-            shot_html
+            "<article class='item'>\
+               <div class='card-head'>\
+                 <div class='card-title-wrap'>\
+                   <span class='card-idx'>#{idx_num}</span>\
+                   <span class='card-host'>{host}</span>\
+                   {inst_tag}\
+                 </div>\
+                 <div class='card-badges'>\
+                   <span class='badge {verdict_cls}'>{verdict}</span>\
+                   <span class='score-pill'>{score}/100</span>\
+                 </div>\
+               </div>\
+               <div class='card-body'>\
+                 <table class='kv-table'>\
+                   <tr><th>URL Target</th><td class='mono wrap'>{target_url}</td><th>Kategori</th><td>{category}</td></tr>\
+                   <tr><th>Liveness</th><td>{liveness}</td><th>Klaster</th><td class='mono'>{cluster}</td></tr>\
+                   <tr><th>Ditemukan</th><td class='mono'>{first_seen}</td><th>Shared Host</th><td>{shared}</td></tr>\
+                 </table>\
+                 {cloak_html}\
+                 {summary_block}\
+                 <table class='hash-table'>\
+                   <tr><th>SHA-256 HTML</th><td>{html_hash}</td></tr>\
+                   <tr><th>SHA-256 Teks</th><td>{text_hash}</td></tr>\
+                   <tr><th>SHA-256 Screenshot</th><td>{shot_hash}</td></tr>\
+                 </table>\
+                 {reasons_block}\
+                 {shot_html}\
+               </div>\
+             </article>",
+            idx_num = idx + 1,
+            host = esc(&item.site_key),
+            inst_tag = inst_tag,
+            verdict_cls = verdict_cls,
+            verdict = esc(verdict_text),
+            score = item.risk_score.unwrap_or(0),
+            target_url = esc(item.url.as_deref().unwrap_or(&item.site_key)),
+            category = esc(item.category.label_id()),
+            liveness = esc(liveness_label_id(item.liveness)),
+            cluster = esc(&cluster_text),
+            first_seen = esc(&format_wib(item.first_seen_at)),
+            shared = if item.is_shared_host { "Ya" } else { "Tidak" },
+            cloak_html = cloak_html,
+            summary_block = summary_block,
+            html_hash = esc(item.html_sha256_hex.as_deref().unwrap_or("-")),
+            text_hash = esc(item.text_sha256_hex.as_deref().unwrap_or("-")),
+            shot_hash = esc(item.screenshot_sha256_hex.as_deref().unwrap_or("Tidak ada")),
+            reasons_block = reasons_block,
+            shot_html = shot_html
         ));
     }
 
-    let mut ent_html = String::new();
-    for e in &bundle.entities {
-        ent_html.push_str(&format!(
-            "<tr><td>{:?}</td><td>{}</td><td><code>{}</code></td><td>{}</td></tr>",
-            e.kind,
-            esc(&e.provider),
-            esc(&e.value),
-            e.domain_count
-        ));
-    }
+    let ent_html = if bundle.entities.is_empty() {
+        "<tr><td colspan='4' class='empty-cell'>Tidak ada identifier pembayaran atau kontak publik yang terekstrak dari halaman terlampir.</td></tr>".to_string()
+    } else {
+        let mut s = String::new();
+        for e in &bundle.entities {
+            s.push_str(&format!(
+                "<tr><td>{}</td><td>{}</td><td class='mono wrap'>{}</td><td class='mono num'>{}</td></tr>",
+                esc(entity_kind_label_id(e.kind)),
+                if e.provider.trim().is_empty() { "-".into() } else { esc(&e.provider) },
+                esc(&e.value),
+                e.domain_count
+            ));
+        }
+        s
+    };
 
     format!(
         r#"<!doctype html><html lang="id"><head><meta charset="utf-8"/>
-<title>Laporan {} - WebSentinel ID</title>
+<title>{report_no} — WebSentinel ID</title>
 <style>
-  @page {{ size: A4; margin: 18mm; }}
-  body {{ font-family: Arial, sans-serif; color: #181a1f; font-size: 11pt; line-height: 1.45; }}
-  h1 {{ font-size: 16pt; margin: 0 0 4px 0; }}
-  h2 {{ font-size: 12pt; border-bottom: 1px solid #d4d0c8; padding-bottom: 4px; margin-top: 18px; }}
-  .meta {{ color: #4a505c; font-size: 9.5pt; }}
-  .hash {{ font-family: monospace; font-size: 8.5pt; background: #f0eee9; padding: 6px 8px; border-radius: 4px; word-break: break-all; }}
-  .loc {{ font-family: monospace; font-size: 8.5pt; color: #067647; font-weight: bold; }}
-  .inst {{ font-family: monospace; font-size: 8.5pt; color: #1d4ed8; font-weight: bold; }}
-  .cloak {{ font-size: 9pt; background: #fef3c7; border-left: 3px solid #d97706; padding: 6px 10px; border-radius: 3px; }}
-  .csirt-warn {{ font-size: 9.5pt; background: #fff7ed; border: 1px solid #fdba74; border-left: 4px solid #ea580c; padding: 10px 12px; border-radius: 4px; margin: 12px 0; }}
-  .shot {{ margin: 10px 0 0 0; padding: 8px; border: 1px solid #d4d0c8; border-radius: 4px; background: #faf9f6; }}
-  .shot img {{ width: 100%; max-height: 360px; object-fit: contain; display: block; border-radius: 2px; }}
-  .shot figcaption {{ font-family: monospace; font-size: 8pt; color: #4a505c; margin-top: 6px; word-break: break-all; }}
-  .item {{ margin-bottom: 14px; page-break-inside: avoid; }}
-  table {{ width: 100%; border-collapse: collapse; font-size: 9.5pt; }}
-  th, td {{ border: 1px solid #d4d0c8; padding: 6px; text-align: left; }}
-  th {{ background: #f0eee9; }}
+  @page {{
+    size: A4;
+    margin: 16mm 15mm 18mm 15mm;
+    @bottom-left {{
+      content: "WebSentinel ID · {report_no} · Berkas Bukti Digital Terverifikasi";
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 7.5pt;
+      color: #6b7280;
+    }}
+    @bottom-right {{
+      content: "Halaman " counter(page) " dari " counter(pages);
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 7.5pt;
+      color: #6b7280;
+    }}
+  }}
+  * {{ box-sizing: border-box; }}
+  html, body {{
+    margin: 0;
+    padding: 0;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    color: #181a1f;
+    font-size: 9.5pt;
+    line-height: 1.48;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }}
+  .mono {{ font-family: "Consolas", "SFMono-Regular", Menlo, monospace; font-size: 8.5pt; }}
+  .wrap {{ overflow-wrap: anywhere; word-break: break-word; }}
+  .num {{ text-align: right; white-space: nowrap; }}
+
+  /* Masthead */
+  .masthead {{
+    border: 1px solid #d4d0c8;
+    border-top: 4px solid #3b5bdb;
+    border-radius: 6px;
+    background: #faf9f6;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    break-inside: avoid;
+  }}
+  .masthead-top {{
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }}
+  .eyebrow {{
+    font-family: "Consolas", monospace;
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #3b5bdb;
+    margin: 0 0 4px 0;
+  }}
+  h1 {{
+    font-size: 14.5pt;
+    line-height: 1.25;
+    margin: 0 0 4px 0;
+    color: #111318;
+    letter-spacing: -0.01em;
+  }}
+  .subtitle {{
+    font-size: 9pt;
+    color: #4a505c;
+    margin: 0;
+  }}
+  .doc-badges {{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    flex-shrink: 0;
+  }}
+  .report-no {{
+    font-family: "Consolas", monospace;
+    font-size: 9.5pt;
+    font-weight: 700;
+    color: #1e3a8a;
+    background: #eef2ff;
+    border: 1px solid #c7d2fe;
+    border-radius: 4px;
+    padding: 3px 8px;
+    white-space: nowrap;
+  }}
+  .status-pill {{
+    font-size: 8pt;
+    font-weight: 600;
+    color: #374151;
+    background: #f3f4f6;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    padding: 2px 7px;
+    white-space: nowrap;
+  }}
+
+  /* KPI Strip */
+  .kpi-strip {{
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border: 1px solid #d4d0c8;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    break-inside: avoid;
+  }}
+  .kpi-cell {{
+    padding: 8px 10px;
+    background: #ffffff;
+    border-right: 1px solid #e5e2da;
+  }}
+  .kpi-cell:last-child {{ border-right: none; }}
+  .kpi-label {{
+    font-size: 7.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7280;
+    margin-bottom: 2px;
+  }}
+  .kpi-val {{
+    font-family: "Consolas", monospace;
+    font-size: 12pt;
+    font-weight: 700;
+    color: #111318;
+  }}
+
+  /* Section Headings */
+  h2 {{
+    font-size: 10.5pt;
+    font-weight: 700;
+    color: #111318;
+    border-bottom: 1.5px solid #d4d0c8;
+    padding-bottom: 4px;
+    margin: 16px 0 8px 0;
+    break-after: avoid;
+  }}
+
+  /* Tables */
+  table {{
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.8pt;
+  }}
+  th, td {{
+    border: 1px solid #ddd9d0;
+    padding: 5px 7px;
+    text-align: left;
+    vertical-align: top;
+  }}
+  th {{
+    background: #f4f2ed;
+    color: #374151;
+    font-weight: 600;
+  }}
+  .meta-table th {{ width: 28%; }}
+  .empty-cell {{ text-align: center; color: #6b7280; font-style: italic; padding: 10px; }}
+
+  /* Summary & CSIRT Callout */
+  .summary-box {{
+    background: #faf9f6;
+    border: 1px solid #ddd9d0;
+    border-left: 3px solid #3b5bdb;
+    border-radius: 4px;
+    padding: 9px 12px;
+    font-size: 9.3pt;
+    break-inside: avoid;
+  }}
+  .csirt-warn {{
+    font-size: 9pt;
+    background: #fff7ed;
+    border: 1px solid #fdba74;
+    border-left: 4px solid #ea580c;
+    padding: 10px 12px;
+    border-radius: 5px;
+    margin: 10px 0 12px 0;
+    break-inside: avoid;
+  }}
+  .csirt-title {{
+    font-weight: 700;
+    color: #9a3412;
+    margin-bottom: 4px;
+  }}
+  .csirt-warn p {{ margin: 0 0 6px 0; }}
+  .csirt-steps {{ margin: 0 0 4px 18px; padding: 0; }}
+  .csirt-steps li {{ margin-bottom: 2px; }}
+  .csirt-extra {{ margin-top: 6px !important; margin-bottom: 0 !important; color: #7c2d12; }}
+
+  /* Per-domain forensic cards */
+  .item {{
+    border: 1px solid #d4d0c8;
+    border-radius: 6px;
+    background: #ffffff;
+    margin-bottom: 12px;
+    overflow: hidden;
+  }}
+  .card-head {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: #f4f2ed;
+    border-bottom: 1px solid #ddd9d0;
+    padding: 7px 10px;
+    break-inside: avoid;
+    break-after: avoid;
+  }}
+  .card-title-wrap {{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex-wrap: wrap;
+  }}
+  .card-idx {{
+    font-family: "Consolas", monospace;
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: #4a505c;
+  }}
+  .card-host {{
+    font-family: "Consolas", monospace;
+    font-size: 10pt;
+    font-weight: 700;
+    color: #111318;
+    overflow-wrap: anywhere;
+  }}
+  .inst {{
+    font-size: 7.5pt;
+    font-weight: 700;
+    color: #1d4ed8;
+    background: #dbeafe;
+    border: 1px solid #bfdbfe;
+    border-radius: 3px;
+    padding: 1px 5px;
+  }}
+  .card-badges {{
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }}
+  .badge {{
+    font-size: 7.5pt;
+    font-weight: 700;
+    border-radius: 3px;
+    padding: 2px 6px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }}
+  .badge-likely {{ background: #fef2f2; color: #b91c1c; border-color: #fecaca; }}
+  .badge-suspected {{ background: #fffbeb; color: #b45309; border-color: #fde68a; }}
+  .badge-low {{ background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }}
+  .badge-benign {{ background: #f3f4f6; color: #4b5563; border-color: #d1d5db; }}
+  .badge-neutral {{ background: #f3f4f6; color: #4b5563; border-color: #d1d5db; }}
+  .score-pill {{
+    font-family: "Consolas", monospace;
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: #111318;
+    background: #ffffff;
+    border: 1px solid #d4d0c8;
+    border-radius: 3px;
+    padding: 1px 6px;
+    white-space: nowrap;
+  }}
+  .card-body {{
+    padding: 9px 10px;
+  }}
+  .kv-table {{
+    margin-bottom: 8px;
+    break-inside: avoid;
+  }}
+  .kv-table th {{ width: 15%; font-size: 8pt; }}
+  .kv-table td {{ width: 35%; font-size: 8.5pt; }}
+  .cloak {{
+    font-size: 8.5pt;
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+    border-left: 3px solid #d97706;
+    padding: 6px 9px;
+    border-radius: 4px;
+    margin-bottom: 8px;
+    break-inside: avoid;
+  }}
+  .analysis-sum {{
+    margin: 0 0 8px 0;
+    font-size: 9pt;
+    color: #272b33;
+  }}
+  .hash-table {{
+    margin-bottom: 8px;
+    break-inside: avoid;
+  }}
+  .hash-table th {{
+    width: 24%;
+    font-size: 8pt;
+    background: #f8f7f4;
+  }}
+  .hash-table td {{
+    font-family: "Consolas", monospace;
+    font-size: 7.8pt;
+    color: #272b33;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }}
+  .sub-label {{
+    font-size: 8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #4a505c;
+    margin: 6px 0 4px 0;
+    break-after: avoid;
+  }}
+  .ind-list {{
+    list-style: none;
+    margin: 0 0 8px 0;
+    padding: 0;
+  }}
+  .ind-list li {{
+    border: 1px solid #e5e2da;
+    background: #faf9f6;
+    border-radius: 4px;
+    padding: 5px 8px;
+    margin-bottom: 4px;
+    break-inside: avoid;
+  }}
+  .ind-head {{
+    font-size: 8.3pt;
+    margin-bottom: 2px;
+  }}
+  .ind-sig {{ font-weight: 700; color: #111318; }}
+  .ind-wt {{
+    font-family: "Consolas", monospace;
+    font-size: 7.8pt;
+    color: #b45309;
+    font-weight: 700;
+  }}
+  .loc {{
+    font-family: "Consolas", monospace;
+    font-size: 7.8pt;
+    color: #067647;
+    font-weight: 700;
+  }}
+  .ind-quote {{
+    font-size: 8.3pt;
+    color: #374151;
+    font-style: italic;
+    overflow-wrap: anywhere;
+  }}
+  .shot {{
+    margin: 8px 0 0 0;
+    padding: 8px;
+    border: 1px solid #d4d0c8;
+    border-radius: 4px;
+    background: #faf9f6;
+    break-inside: avoid;
+  }}
+  .shot img {{
+    width: 100%;
+    max-height: 290px;
+    object-fit: contain;
+    display: block;
+    border-radius: 2px;
+    background: #ffffff;
+  }}
+  .shot figcaption {{
+    font-family: "Consolas", monospace;
+    font-size: 7.5pt;
+    color: #4a505c;
+    margin-top: 5px;
+    word-break: break-all;
+  }}
+  .method-box {{
+    font-size: 8.5pt;
+    color: #4a505c;
+    background: #faf9f6;
+    border: 1px solid #ddd9d0;
+    border-radius: 4px;
+    padding: 8px 10px;
+    break-inside: avoid;
+  }}
 </style></head><body>
-<h1>{}</h1>
-<p class="meta">Kanal: {} ({}) | Status: {:?} | Dibuat: {}</p>
-{}
-<h2>Ringkasan Eksekutif</h2>
-<p>{}</p>
-<h2>Daftar Domain &amp; Bukti Terverifikasi ({} domain)</h2>
-{}
-<h2>Identifier Publik Terkait ({} entitas)</h2>
-<table><thead><tr><th>Jenis</th><th>Penyedia</th><th>Nilai</th><th>Jumlah Domain</th></tr></thead><tbody>{}</tbody></table>
-<h2>Metodologi &amp; Catatan Hukum</h2>
-<p class="meta">{}</p>
+  <header class="masthead">
+    <div class="masthead-top">
+      <div>
+        <p class="eyebrow">{doc_eyebrow}</p>
+        <h1>{title}</h1>
+        <p class="subtitle">Kanal: <strong>{channel_name}</strong> ({channel_dest})</p>
+      </div>
+      <div class="doc-badges">
+        <span class="report-no">{report_no}</span>
+        <span class="status-pill">Status: {status_label}</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="kpi-strip">
+    <div class="kpi-cell"><div class="kpi-label">Total Domain</div><div class="kpi-val">{item_count}</div></div>
+    <div class="kpi-cell"><div class="kpi-label">Skor Tertinggi</div><div class="kpi-val">{max_score}/100</div></div>
+    <div class="kpi-cell"><div class="kpi-label">Cloaking</div><div class="kpi-val">{cloaked_count}</div></div>
+    <div class="kpi-cell"><div class="kpi-label">Entitas Publik</div><div class="kpi-val">{entity_count}</div></div>
+  </section>
+
+  {csirt_banner_html}
+
+  <h2>Informasi Berkas &amp; Kanal Pelaporan</h2>
+  <table class="meta-table">
+    <tbody>
+      <tr><th>Nomor Berkas</th><td class="mono">{report_no}</td></tr>
+      <tr><th>Waktu Dibuat</th><td class="mono">{generated_at}</td></tr>
+      <tr><th>Tujuan Resmi</th><td>{channel_name} — {channel_dest}</td></tr>
+      {ext_ref_row}
+      {payload_rows}
+    </tbody>
+  </table>
+
+  <h2>Ringkasan Eksekutif</h2>
+  <div class="summary-box">{summary}</div>
+
+  <h2>Indeks Cepat Target ({item_count} situs)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th class="num">#</th>
+        <th>Domain / URL Target</th>
+        <th>Kategori</th>
+        <th class="num">Skor</th>
+        <th>Liveness</th>
+        <th>Tanda Khusus</th>
+      </tr>
+    </thead>
+    <tbody>{index_rows}</tbody>
+  </table>
+
+  <h2>Detail Bukti Forensik per Domain ({item_count} berkas)</h2>
+  {rows_html}
+
+  <h2>Identifier Publik Terkait ({entity_count} entitas)</h2>
+  <table>
+    <thead><tr><th>Jenis</th><th>Penyedia</th><th>Nilai</th><th class="num">Domain</th></tr></thead>
+    <tbody>{ent_html}</tbody>
+  </table>
+
+  <h2>Metodologi &amp; Integritas Bukti</h2>
+  <div class="method-box">{methodology_note}</div>
 </body></html>"#,
-        esc(&bundle.report.report_no),
-        doc_heading,
-        esc(&tpl.display_name),
-        esc(&tpl.destination),
-        bundle.report.status,
-        esc(&bundle.generated_at_wib),
-        csirt_banner_html,
-        esc(&bundle.report.summary),
-        bundle.items.len(),
-        rows_html,
-        bundle.entities.len(),
-        ent_html,
-        esc(&bundle.methodology_note)
+        report_no = esc(&bundle.report.report_no),
+        doc_eyebrow = doc_eyebrow,
+        title = esc(&bundle.report.title),
+        channel_name = esc(&tpl.display_name),
+        channel_dest = esc(&tpl.destination),
+        status_label = esc(report_status_label_id(bundle.report.status)),
+        item_count = bundle.items.len(),
+        max_score = max_score,
+        cloaked_count = cloaked_count,
+        entity_count = bundle.entities.len(),
+        csirt_banner_html = csirt_banner_html,
+        generated_at = esc(&bundle.generated_at_wib),
+        ext_ref_row = ext_ref_row,
+        payload_rows = payload_rows,
+        summary = esc(&bundle.report.summary),
+        index_rows = index_rows,
+        rows_html = rows_html,
+        ent_html = ent_html,
+        methodology_note = esc(&bundle.methodology_note),
     )
 }
 
@@ -619,9 +1255,13 @@ pub async fn export_pdf(bundle: &ReportBundle, chromium_bin: Option<&str>) -> Re
                         "--headless=new",
                         "--disable-gpu",
                         "--no-sandbox",
+                        "--disable-extensions",
                         "--disable-crash-reporter",
                         "--no-first-run",
                         "--no-default-browser-check",
+                        "--mute-audio",
+                        "--no-pdf-header-footer",
+                        "--virtual-time-budget=2000",
                         &format!("--print-to-pdf={}", pdf_path.display()),
                         &format!("file:///{}", html_path.display().to_string().replace('\\', "/")),
                     ]);
@@ -643,48 +1283,145 @@ pub async fn export_pdf(bundle: &ReportBundle, chromium_bin: Option<&str>) -> Re
         }
     }
 
-    Ok(build_builtin_a4_pdf(&render_copy_block(bundle)))
+    Ok(build_builtin_a4_pdf(&render_copy_block(bundle), &bundle.report.report_no))
 }
 
-/// Minimal valid multi-page A4 PDF 1.4 writer (Helvetica / Courier) requiring zero external binaries.
-fn build_builtin_a4_pdf(text: &str) -> Vec<u8> {
-    let wrapped: Vec<String> = text
-        .lines()
-        .flat_map(|line| wrap_ascii_line(line, 92))
-        .collect();
-    let lines_per_page = 52usize;
-    let pages: Vec<&[String]> = if wrapped.is_empty() {
+#[derive(Clone, Copy)]
+enum FallbackLineKind {
+    Title,
+    Heading,
+    Body,
+    Indent,
+    Blank,
+}
+
+/// Structured multi-page A4 PDF 1.4 writer (Helvetica + Helvetica-Bold + Courier) requiring zero external binaries.
+fn build_builtin_a4_pdf(text: &str, report_no: &str) -> Vec<u8> {
+    let mut lines: Vec<(FallbackLineKind, String)> = Vec::new();
+    for (idx, raw) in text.lines().enumerate() {
+        let trimmed = raw.trim_end();
+        if trimmed.is_empty() {
+            lines.push((FallbackLineKind::Blank, String::new()));
+            continue;
+        }
+        let kind = if idx == 0 {
+            FallbackLineKind::Title
+        } else if trimmed.ends_with(':')
+            && trimmed
+                .chars()
+                .all(|c| !c.is_ascii_lowercase())
+        {
+            FallbackLineKind::Heading
+        } else if raw.starts_with("   ") {
+            FallbackLineKind::Indent
+        } else {
+            FallbackLineKind::Body
+        };
+        let max_chars = match kind {
+            FallbackLineKind::Title => 68,
+            FallbackLineKind::Heading => 78,
+            FallbackLineKind::Indent => 86,
+            _ => 90,
+        };
+        for seg in wrap_ascii_line(trimmed, max_chars) {
+            lines.push((kind, seg));
+        }
+    }
+
+    let lines_per_page = 48usize;
+    let pages: Vec<&[(FallbackLineKind, String)]> = if lines.is_empty() {
         vec![&[][..]]
     } else {
-        wrapped.chunks(lines_per_page).collect()
+        lines.chunks(lines_per_page).collect()
     };
+    let total_pages = pages.len();
 
     let mut objects: Vec<Vec<u8>> = Vec::new();
-    // 1: Catalog, 2: Pages, 3: Font (Helvetica), then pairs of (Page, ContentStream)
+    // 1: Catalog, 2: Pages, 3: Helvetica, 4: Helvetica-Bold, 5: Courier, then pairs of (Page, ContentStream)
     objects.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
     let mut kids = String::new();
-    for idx in 0..pages.len() {
-        let page_obj_num = 4 + idx * 2;
+    for idx in 0..total_pages {
+        let page_obj_num = 6 + idx * 2;
         kids.push_str(&format!("{page_obj_num} 0 R "));
     }
-    objects.push(format!("<< /Type /Pages /Kids [ {kids}] /Count {} >>", pages.len()).into_bytes());
+    objects.push(format!("<< /Type /Pages /Kids [ {kids}] /Count {total_pages} >>").into_bytes());
+    objects.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec());
+    objects.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>".to_vec());
     objects.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>".to_vec());
 
     for (idx, page_lines) in pages.iter().enumerate() {
-        let content_obj_num = 5 + idx * 2;
+        let content_obj_num = 7 + idx * 2;
         objects.push(
             format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents {content_obj_num} 0 R >>"
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents {content_obj_num} 0 R >>"
             )
             .into_bytes(),
         );
 
-        let mut stream = String::from("BT\n/F1 9 Tf\n42 800 Td\n14 TL\n");
-        for line in *page_lines {
-            let escaped = pdf_escape_ascii(line);
-            stream.push_str(&format!("({escaped}) Tj\nT*\n"));
+        let mut stream = String::new();
+        // Top accent bar & header rule
+        stream.push_str("0.231 0.357 0.859 rg\n42 812 511 3 re f\n");
+        stream.push_str("0.15 0.17 0.21 rg\nBT\n/F2 8 Tf\n42 800 Td\n(WEBSENTINEL ID - BERKAS BUKTI DIGITAL) Tj\nET\n");
+        stream.push_str(&format!(
+            "0.42 0.45 0.50 rg\nBT\n/F3 8 Tf\n450 800 Td\n({}) Tj\nET\n",
+            pdf_escape_ascii(report_no)
+        ));
+        stream.push_str("0.83 0.82 0.78 RG\n0.7 w\n42 793 m 553 793 l S\n");
+
+        let mut y = 775i32;
+        for (kind, line) in *page_lines {
+            match kind {
+                FallbackLineKind::Blank => {
+                    y -= 7;
+                }
+                FallbackLineKind::Title => {
+                    let esc_line = pdf_escape_ascii(line);
+                    stream.push_str(&format!(
+                        "0.07 0.08 0.10 rg\nBT\n/F2 11.5 Tf\n42 {y} Td\n({esc_line}) Tj\nET\n"
+                    ));
+                    y -= 17;
+                }
+                FallbackLineKind::Heading => {
+                    y -= 4;
+                    let esc_line = pdf_escape_ascii(line);
+                    stream.push_str(&format!(
+                        "0.231 0.357 0.859 rg\nBT\n/F2 9.5 Tf\n42 {y} Td\n({esc_line}) Tj\nET\n"
+                    ));
+                    let rule_y = y - 3;
+                    stream.push_str(&format!(
+                        "0.83 0.82 0.78 RG\n0.5 w\n42 {rule_y} m 553 {rule_y} l S\n"
+                    ));
+                    y -= 15;
+                }
+                FallbackLineKind::Indent => {
+                    let esc_line = pdf_escape_ascii(line.trim_start());
+                    stream.push_str(&format!(
+                        "0.24 0.27 0.32 rg\nBT\n/F3 8.2 Tf\n54 {y} Td\n({esc_line}) Tj\nET\n"
+                    ));
+                    y -= 12;
+                }
+                FallbackLineKind::Body => {
+                    let esc_line = pdf_escape_ascii(line);
+                    stream.push_str(&format!(
+                        "0.11 0.12 0.15 rg\nBT\n/F1 9.2 Tf\n42 {y} Td\n({esc_line}) Tj\nET\n"
+                    ));
+                    y -= 13;
+                }
+            }
+            if y < 48 {
+                break;
+            }
         }
-        stream.push_str("ET\n");
+
+        // Footer divider & page numbers
+        stream.push_str("0.83 0.82 0.78 RG\n0.5 w\n42 36 m 553 36 l S\n");
+        stream.push_str(&format!(
+            "0.42 0.45 0.50 rg\nBT\n/F1 8 Tf\n42 24 Td\n(WebSentinel ID - Pengumpulan Pasif Terverifikasi) Tj\nET\n\
+             BT\n/F1 8 Tf\n470 24 Td\n(Halaman {} dari {}) Tj\nET\n",
+            idx + 1,
+            total_pages
+        ));
+
         let stream_bytes = stream.into_bytes();
         let mut obj = format!("<< /Length {} >>\nstream\n", stream_bytes.len()).into_bytes();
         obj.extend_from_slice(&stream_bytes);
