@@ -1,10 +1,12 @@
 pub mod entities;
+pub mod hackathon;
 pub mod heuristic;
 pub mod html;
 pub mod lexicon;
 pub mod normalize_text;
 
 pub use entities::{BanksConfig, extract_entities, validate_llm_payment_mention};
+pub use hackathon::{extract_hackathon_forensics, merge_hackathon_forensics};
 pub use heuristic::{BrandsConfig, HeuristicContext, HeuristicResult, score_heuristics};
 pub use html::{ParsedHtml, compute_simhash, extract_cta_links, parse_html, simhash_distance};
 pub use lexicon::{LexiconEngine, LexiconMatchHit, LexiconTerm};

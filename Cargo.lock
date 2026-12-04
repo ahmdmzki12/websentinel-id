@@ -4455,6 +4455,7 @@ name = "websentinel-fetcher"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "chrono",
  "futures",
  "hex",
@@ -4504,6 +4505,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "csv",
+ "psl",
  "serde",
  "serde_json",
  "tokio",

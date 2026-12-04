@@ -67,7 +67,9 @@ struct EntityRegexes {
     analytics_ga4: Regex,
     analytics_ua: Regex,
     analytics_gtm: Regex,
+    analytics_adsense: Regex,
     fb_pixel: Regex,
+    qris_nmid: Regex,
     email: Regex,
 }
 
@@ -86,7 +88,9 @@ fn regexes() -> &'static EntityRegexes {
         analytics_ga4: Regex::new(r"\b(G-[A-Z0-9]{8,12})\b").unwrap(),
         analytics_ua: Regex::new(r"\b(UA-\d{4,10}-\d{1,4})\b").unwrap(),
         analytics_gtm: Regex::new(r"\b(GTM-[A-Z0-9]{5,10})\b").unwrap(),
+        analytics_adsense: Regex::new(r"\b(ca-pub-\d{10,20})\b").unwrap(),
         fb_pixel: Regex::new(r#"fbq\(\s*['"]init['"]\s*,\s*['"](\d{12,18})['"]"#).unwrap(),
+        qris_nmid: Regex::new(r"\b(ID\d{12,18})\b").unwrap(),
         email: Regex::new(r"(?i)\b([a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,10})\b").unwrap(),
     })
 }
@@ -371,8 +375,21 @@ pub fn extract_entities(
     for cap in re.analytics_gtm.captures_iter(raw_html) {
         push_entity(EntityKind::AnalyticsId, "GTM".into(), cap[1].to_string(), None);
     }
+    for cap in re.analytics_adsense.captures_iter(raw_html) {
+        push_entity(EntityKind::AnalyticsId, "ADSENSE".into(), cap[1].to_string(), None);
+    }
     for cap in re.fb_pixel.captures_iter(raw_html) {
         push_entity(EntityKind::AnalyticsId, "META_PIXEL".into(), cap[1].to_string(), None);
+    }
+
+    // 6b. QRIS NMID (e.g., ID2024339812001)
+    let mentions_qris = lower_text.contains("qris")
+        || lower_text.contains("nmid")
+        || raw_html.to_lowercase().contains("qris");
+    if mentions_qris {
+        for cap in re.qris_nmid.captures_iter(text) {
+            push_entity(EntityKind::Qris, "QRIS".into(), cap[1].to_string(), None);
+        }
     }
 
     // 7. Public email
@@ -383,7 +400,6 @@ pub fn extract_entities(
         }
     }
 
-    let mentions_qris = lower_text.contains("qris") || raw_html.to_lowercase().contains("qris");
     (results, mentions_qris)
 }
 

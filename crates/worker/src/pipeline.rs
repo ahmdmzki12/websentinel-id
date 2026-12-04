@@ -29,16 +29,19 @@ use websentinel_discovery::certstream::{
 use websentinel_discovery::run_source_discovery;
 use websentinel_extractors::{
     BanksConfig, BrandsConfig, HeuristicContext, LexiconEngine, LexiconTerm, ParsedHtml,
-    compute_simhash, enrich_reasons_with_locations, extract_entities, parse_html,
-    score_heuristics, simhash_distance,
+    compute_simhash, enrich_reasons_with_locations, extract_entities, extract_hackathon_forensics,
+    merge_hackathon_forensics, parse_html, score_heuristics, simhash_distance,
 };
 use websentinel_fetcher::browser::{capture_with_chromium, fetch_diffbot_analyze};
+use websentinel_fetcher::hackathon::{
+    fetch_favicon_hash, fetch_hackathon_subpages, probe_deep_exposures,
+};
 use websentinel_fetcher::metadata::{collect_dns, collect_rdap, collect_tls};
 use websentinel_fetcher::storage::EvidenceStore;
 use websentinel_fetcher::{FetchOutcome, HttpFetcher};
 use websentinel_llm::{
     LlmClient, LlmInvokeInput, OpenAiCompatClient, PROMPT_VERSION, analyze_with_llm,
-    heuristic_summary_id,
+    extract_hackathon_deposit_fields, heuristic_summary_id,
 };
 
 #[derive(Deserialize)]
@@ -1020,6 +1023,150 @@ impl PipelineCtx {
         Ok(fallback)
     }
 
+    /// On-demand Hackathon 303 passive evidence collector:
+    /// favicon mmh3, subpages (/deposit, /link-alternatif, /rtp, /terms), read-only DEEP_* probes,
+    /// and optional Netra AI deposit field extraction.
+    pub async fn run_hackathon_deep_collect(
+        &self,
+        domain_id: i64,
+    ) -> Result<websentinel_core::DomainHackathonForensics> {
+        let domain = repo::get_domain(&self.pool, domain_id)
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("domain tidak ditemukan"))?;
+        let snap_id = domain
+            .latest_snapshot_id
+            .ok_or_else(|| anyhow::anyhow!("domain belum memiliki snapshot"))?;
+        let snap = repo::get_snapshot(&self.pool, snap_id)
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("snapshot tidak ditemukan"))?;
+        let base_url = snap
+            .final_url
+            .clone()
+            .unwrap_or_else(|| snap.requested_url.clone());
+        let (raw_html, parsed) = self.load_and_parse_snapshot(&snap, &domain.site_key).await;
+
+        let live_cfg = self.current_crawler_settings().await;
+        let runtime_fetcher = HttpFetcher::with_runtime_limits(
+            &live_cfg.user_agent_contact,
+            live_cfg.connect_timeout_secs as u64,
+            live_cfg.total_timeout_secs as u64,
+            live_cfg.max_redirects as usize,
+            live_cfg.max_body_kb as usize,
+        );
+
+        let _permit = self.fetch_sem.acquire().await?;
+        let (favicon_res, subpages, deep_probes) = tokio::join!(
+            fetch_favicon_hash(&runtime_fetcher, &base_url, &raw_html),
+            fetch_hackathon_subpages(&runtime_fetcher, &base_url, &domain.site_key, &parsed.raw_links),
+            probe_deep_exposures(&runtime_fetcher, &base_url, &raw_html),
+        );
+
+        let mut forensics = repo::get_domain_forensics(&self.pool, domain.id)
+            .await?
+            .unwrap_or_default();
+        let mut new_entities: Vec<websentinel_core::ExtractedEntity> = Vec::new();
+
+        if let Some((mmh3, sha)) = favicon_res {
+            forensics.favicon_mmh3 = Some(mmh3);
+            forensics.favicon_sha256 = Some(sha);
+            new_entities.push(websentinel_core::ExtractedEntity {
+                kind: websentinel_core::EntityKind::FaviconHash,
+                provider: "MMH3".into(),
+                value: mmh3.to_string(),
+                strength: 1,
+                context_excerpt: None,
+            });
+        }
+
+        // Extract entities from captured subpages (especially /deposit and /link-alternatif)
+        let empty_headers = std::collections::HashMap::new();
+        for sub in &subpages {
+            if let Some(exc) = &sub.excerpt {
+                let (ents, _) = extract_entities(exc, exc, &self.banks_cfg);
+                let sub_forensics =
+                    extract_hackathon_forensics(exc, exc, &empty_headers, &[], &ents, &[]);
+                merge_hackathon_forensics(&mut forensics, sub_forensics);
+                new_entities.extend(ents);
+
+                // Optional Netra AI extraction on /deposit text when credentials are configured
+                if sub.path.contains("deposit")
+                    && !self.cfg.replay_mode
+                    && self.cfg.has_llm_credentials()
+                {
+                    if let Ok(ai_dep) =
+                        extract_hackathon_deposit_fields(self.llm.as_ref(), &domain.site_key, exc)
+                            .await
+                    {
+                        for inst in ai_dep.instruments {
+                            if !forensics
+                                .payment_instruments
+                                .iter()
+                                .any(|p| p.detail == inst.detail)
+                            {
+                                forensics.payment_instruments.push(inst);
+                            }
+                        }
+                        if forensics.min_deposit.is_none() {
+                            forensics.min_deposit = ai_dep.min_deposit;
+                        }
+                        if forensics.min_withdraw.is_none() {
+                            forensics.min_withdraw = ai_dep.min_withdraw;
+                        }
+                        if forensics.operating_hours.is_none() {
+                            forensics.operating_hours = ai_dep.operating_hours;
+                        }
+                    }
+                }
+            }
+        }
+
+        forensics.subpages = subpages;
+        forensics.deep_probes = deep_probes;
+        forensics.baseline.dns_active = snap
+            .dns
+            .as_ref()
+            .and_then(|d| d.get("a"))
+            .and_then(|a| a.as_array())
+            .map(|arr| !arr.is_empty());
+        if forensics.baseline.recorded_at.is_none() {
+            forensics.baseline.recorded_at = Some(Utc::now());
+        }
+        if forensics.baseline.safe_browsing.is_empty() {
+            forensics.baseline.safe_browsing = "Belum ditandai pada saat pemeriksaan".into();
+        }
+
+        repo::upsert_domain_forensics(&self.pool, domain.id, &forensics).await?;
+        if !new_entities.is_empty() {
+            let _ = repo::link_entities_and_cluster(
+                &self.pool,
+                domain.id,
+                snap.id,
+                domain.category,
+                &new_entities,
+            )
+            .await;
+        }
+
+        self.emit_crawler_log(
+            "crawler.hackathon_collect",
+            Some(domain.id),
+            Some(&domain.site_key),
+            Some("completed"),
+            None,
+            None,
+            format!(
+                "[Hackathon Collect] {}: {} subpages, {} deep probes, favicon mmh3={:?}",
+                domain.site_key,
+                forensics.subpages.len(),
+                forensics.deep_probes.len(),
+                forensics.favicon_mmh3
+            ),
+        )
+        .await;
+
+        Ok(forensics)
+    }
+
     /// Execute one fetch job with CAS claim, per-host rate limit, SSRF guard, dual-profile probe, and immutable evidence (F3).
     pub async fn process_fetch_job(&self, job: &JobMessage) -> Result<()> {
         let live_cfg = self.current_crawler_settings().await;
@@ -1922,6 +2069,44 @@ impl PipelineCtx {
         .await?;
 
         // Link extracted entities and execute incremental network clustering (F8)
+        let mut stored_forensics = repo::get_domain_forensics(&self.pool, domain.id)
+            .await?
+            .unwrap_or_default();
+        if let Some(mmh3) = stored_forensics.favicon_mmh3 {
+            entities.push(websentinel_core::ExtractedEntity {
+                kind: websentinel_core::EntityKind::FaviconHash,
+                provider: "MMH3".into(),
+                value: mmh3.to_string(),
+                strength: 1,
+                context_excerpt: None,
+            });
+        }
+        let resp_headers_map: std::collections::HashMap<String, String> = serde_json::from_value(
+            snap.response_headers.clone(),
+        )
+        .unwrap_or_default();
+        let redirect_vec: Vec<String> = serde_json::from_value(snap.redirect_chain.clone())
+            .unwrap_or_default();
+        let page_forensics = extract_hackathon_forensics(
+            &parsed.text_content,
+            &raw_html_str,
+            &resp_headers_map,
+            &redirect_vec,
+            &entities,
+            &parsed.apk_links,
+        );
+        merge_hackathon_forensics(&mut stored_forensics, page_forensics);
+        if stored_forensics.baseline.dns_active.is_none() {
+            stored_forensics.baseline.dns_active = snap
+                .dns
+                .as_ref()
+                .and_then(|d| d.get("a"))
+                .and_then(|a| a.as_array())
+                .map(|arr| !arr.is_empty());
+            stored_forensics.baseline.recorded_at = Some(Utc::now());
+        }
+        let _ = repo::upsert_domain_forensics(&self.pool, domain.id, &stored_forensics).await;
+
         let _cluster_id = repo::link_entities_and_cluster(
             &self.pool,
             domain.id,

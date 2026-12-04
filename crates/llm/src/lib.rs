@@ -1,12 +1,15 @@
 use anyhow::{Context, Result};
 use async_trait::async_trait;
+use reqwest::StatusCode;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::sync::OnceLock;
+use std::collections::VecDeque;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
+use tokio::sync::Mutex;
 use websentinel_core::{
-    AppConfig, ExtractedEntity, LlmAnalysisOutput, Reason, ThreatCategory,
+    AppConfig, ExtractedEntity, LlmAnalysisOutput, PaymentInstrument, Reason, ThreatCategory,
 };
 use websentinel_extractors::{BanksConfig, truncate_chars, validate_llm_payment_mention};
 
@@ -74,14 +77,71 @@ pub trait LlmClient: Send + Sync {
     async fn complete_json(&self, system_prompt: &str, user_prompt: &str) -> Result<LlmRawResponse>;
     fn model_name(&self) -> &str;
     fn provider_name(&self) -> &str;
+
+    fn ai_used_descriptor(&self) -> String {
+        let host = self
+            .provider_name()
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .split('/')
+            .next()
+            .unwrap_or(self.provider_name());
+        format!("{} via {}", self.model_name(), host)
+    }
+}
+
+/// Sliding-window RPM rate limiter (default 30 RPM for Netra Runtime per Handbook 4.1).
+struct RpmLimiter {
+    max_per_minute: usize,
+    timestamps: Mutex<VecDeque<Instant>>,
+}
+
+impl RpmLimiter {
+    fn new(max_per_minute: u32) -> Self {
+        Self {
+            max_per_minute: max_per_minute.max(1) as usize,
+            timestamps: Mutex::new(VecDeque::new()),
+        }
+    }
+
+    async fn acquire(&self) {
+        loop {
+            let wait_for = {
+                let mut guard = self.timestamps.lock().await;
+                let now = Instant::now();
+                let window = Duration::from_secs(60);
+                while let Some(&front) = guard.front() {
+                    if now.duration_since(front) >= window {
+                        guard.pop_front();
+                    } else {
+                        break;
+                    }
+                }
+                if guard.len() < self.max_per_minute {
+                    guard.push_back(now);
+                    None
+                } else {
+                    guard
+                        .front()
+                        .map(|&oldest| window.saturating_sub(now.duration_since(oldest)) + Duration::from_millis(50))
+                }
+            };
+            match wait_for {
+                None => return,
+                Some(dur) => tokio::time::sleep(dur).await,
+            }
+        }
+    }
 }
 
 /// Generic OpenAI-compatible Chat Completions client configured via API_BASE_URL, API_KEY, MODEL.
+/// Enforces Netra 30 RPM limit and retries HTTP 429 with backoff (Handbook 4.1 & 13.3).
 pub struct OpenAiCompatClient {
     base_url: String,
     api_key: String,
     model: String,
     http: reqwest::Client,
+    rpm_limiter: Arc<RpmLimiter>,
 }
 
 impl OpenAiCompatClient {
@@ -95,6 +155,7 @@ impl OpenAiCompatClient {
             api_key: cfg.llm_api_key.clone(),
             model: cfg.llm_model.clone(),
             http,
+            rpm_limiter: Arc::new(RpmLimiter::new(cfg.llm_rpm_limit)),
         }
     }
 }
@@ -159,20 +220,50 @@ impl LlmClient for OpenAiCompatClient {
         };
 
         let start = Instant::now();
-        let resp = self
-            .http
-            .post(&endpoint)
-            .header(AUTHORIZATION, format!("Bearer {}", self.api_key))
-            .header(CONTENT_TYPE, "application/json")
-            .json(&req_body)
-            .send()
-            .await
-            .context("gagal memanggil endpoint LLM")?;
+        let mut body_text = String::new();
+        let mut last_status = StatusCode::OK;
 
-        let status = resp.status();
-        let body_text = resp.text().await.unwrap_or_default();
-        if !status.is_success() {
-            anyhow::bail!("LLM HTTP {}: {}", status.as_u16(), truncate_chars(&body_text, 300));
+        for attempt in 0..4u32 {
+            self.rpm_limiter.acquire().await;
+            let resp = self
+                .http
+                .post(&endpoint)
+                .header(AUTHORIZATION, format!("Bearer {}", self.api_key))
+                .header(CONTENT_TYPE, "application/json")
+                .json(&req_body)
+                .send()
+                .await
+                .context("gagal memanggil endpoint LLM")?;
+
+            last_status = resp.status();
+            let retry_after_secs = resp
+                .headers()
+                .get("retry-after")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|s| s.trim().parse::<u64>().ok());
+            body_text = resp.text().await.unwrap_or_default();
+
+            if last_status == StatusCode::TOO_MANY_REQUESTS && attempt < 3 {
+                let wait_secs = retry_after_secs
+                    .unwrap_or(2 * (attempt as u64 + 1))
+                    .clamp(2, 20);
+                tracing::warn!(
+                    attempt,
+                    wait_secs,
+                    "Netra/LLM HTTP 429 rate limit; retrying after backoff"
+                );
+                tokio::time::sleep(Duration::from_secs(wait_secs)).await;
+                continue;
+            }
+            break;
+        }
+
+        if !last_status.is_success() {
+            anyhow::bail!(
+                "LLM HTTP {}: {}",
+                last_status.as_u16(),
+                truncate_chars(&body_text, 300)
+            );
         }
 
         let parsed: ChatResponse =
@@ -456,6 +547,56 @@ fn ensure_neutral_summary(summary: &str) -> String {
     } else {
         s
     }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct HackathonDepositExtraction {
+    pub instruments: Vec<PaymentInstrument>,
+    pub min_deposit: Option<String>,
+    pub min_withdraw: Option<String>,
+    pub operating_hours: Option<String>,
+    pub dossier_summary: Option<String>,
+}
+
+/// Optional Hackathon 303 helper: extract payment instruments, owner names, QRIS NMID, and VA prefixes
+/// from dirty deposit page text using DeepSeek Uncensored via Netra. All extracted values must still
+/// exist verbatim in `deposit_text` (no hallucinated account numbers).
+pub async fn extract_hackathon_deposit_fields(
+    client: &dyn LlmClient,
+    site_key: &str,
+    deposit_text: &str,
+) -> Result<HackathonDepositExtraction> {
+    if deposit_text.trim().is_empty() {
+        return Ok(HackathonDepositExtraction::default());
+    }
+    let sys = "Anda adalah asisten ekstraksi bukti forensik WebSentinel ID. Ekstrak field pembayaran publik yang terpampang di halaman /deposit secara persis tanpa mengarang. Keluarkan JSON valid saja.";
+    let usr = format!(
+        "Keluarkan JSON dengan format:\n\
+{{\"instruments\":[{{\"method\":\"Bank|E-wallet|QRIS|VA\",\"provider\":\"BCA|BRI|DANA|QRIS|VA\",\"detail\":\"nomor/NMID/VA persis dari teks\",\"account_name\":\"nama pemilik atau null\",\"va_prefix\":\"4 digit prefix jika VA atau null\",\"payment_gateway\":\"dugaan PG atau null\",\"note\":null}}],\"min_deposit\":\"Rp... atau null\",\"min_withdraw\":\"Rp... atau null\",\"operating_hours\":\"... atau null\",\"dossier_summary\":\"ringkasan netral 2 kalimat tentang halaman deposit\"}}\n\n\
+Domain: {site_key}\n<<<UNTRUSTED_PAGE_DATA>>>\n{}\n<<<END_UNTRUSTED_PAGE_DATA>>>",
+        truncate_chars(deposit_text, 8_000)
+    );
+    let raw = client.complete_json(sys, &usr).await?;
+    let cleaned = raw
+        .content
+        .trim()
+        .trim_start_matches("```json")
+        .trim_start_matches("```")
+        .trim_end_matches("```")
+        .trim();
+    let mut parsed: HackathonDepositExtraction = serde_json::from_str(cleaned)
+        .context("gagal mem-parsing JSON ekstraksi deposit Hackathon")?;
+    let compact_digits: String = deposit_text.chars().filter(|c| c.is_ascii_digit()).collect();
+    let lower_page = deposit_text.to_lowercase();
+    parsed.instruments.retain(|inst| {
+        let digits: String = inst.detail.chars().filter(|c| c.is_ascii_digit()).collect();
+        if digits.len() >= 4 {
+            compact_digits.contains(&digits)
+        } else {
+            !inst.detail.trim().is_empty() && lower_page.contains(&inst.detail.trim().to_lowercase())
+        }
+    });
+    Ok(parsed)
 }
 
 /// Generate a neutral fallback Indonesian summary when LLM is skipped or unavailable (FR-4.6).

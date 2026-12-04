@@ -6,6 +6,7 @@ import { apiFetch } from "@/api/client";
 import type {
   ChannelTemplate,
   DomainDetailResponse,
+  HackathonDossierResponse,
   ReportRow,
   SnapshotRow,
   UserRole,
@@ -69,6 +70,58 @@ export function DomainDetailPage({ userRole }: { userRole: UserRole }) {
     queryKey: ["reports"],
     queryFn: () => apiFetch<ReportRow[]>("/api/reports"),
     enabled: canOperate,
+  });
+
+  const hackathonQ = useQuery({
+    queryKey: ["hackathon-dossier", id],
+    queryFn: () => apiFetch<HackathonDossierResponse>(`/api/domains/${id}/hackathon-dossier`),
+    enabled: Boolean(id),
+  });
+
+  const [ticketChannel, setTicketChannel] = useState("Abuse hosting");
+  const [ticketDest, setTicketDest] = useState("");
+  const [ticketRef, setTicketRef] = useState("");
+
+  const collectHackathonMutation = useMutation({
+    mutationFn: () =>
+      apiFetch(`/api/domains/${id}/hackathon-collect`, { method: "POST" }),
+    onSuccess: () => {
+      setNotice({
+        kind: "ok",
+        msg: "Pengumpulan bukti Hackathon (favicon mmh3, subpages, DEEP_* read-only) selesai.",
+      });
+      qc.invalidateQueries({ queryKey: ["hackathon-dossier", id] });
+      qc.invalidateQueries({ queryKey: ["domain-detail", id] });
+    },
+    onError: (e: Error) =>
+      setNotice({ kind: "err", msg: `Gagal collect Hackathon: ${e.message}` }),
+  });
+
+  const addTicketMutation = useMutation({
+    mutationFn: () =>
+      apiFetch(`/api/domains/${id}/hackathon-forensics`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          add_ticket: {
+            channel: ticketChannel,
+            destination: ticketDest || "Abuse Desk",
+            ref_id: ticketRef.trim(),
+            status: "Terkirim",
+            item_code: ticketChannel.toLowerCase().includes("komdigi")
+              ? "ACT_ADUAN"
+              : "ACT_TICKET",
+            sent_at: new Date().toISOString(),
+            ack_note: null,
+          },
+        }),
+      }),
+    onSuccess: () => {
+      setTicketRef("");
+      setNotice({ kind: "ok", msg: "Nomor tiket tindakan tersimpan ke dossier." });
+      qc.invalidateQueries({ queryKey: ["hackathon-dossier", id] });
+    },
+    onError: (e: Error) =>
+      setNotice({ kind: "err", msg: `Gagal menyimpan tiket: ${e.message}` }),
   });
 
   const editableReports = (reportsQ.data ?? []).filter(
@@ -517,6 +570,111 @@ export function DomainDetailPage({ userRole }: { userRole: UserRole }) {
                       </Button>
                     </div>
                   )}
+                </div>
+              )}
+            </section>
+
+            <section className="rounded-[6px] border border-line bg-panel p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-ink">Hackathon 303 Dossier</h3>
+                {hackathonQ.data && (
+                  <span className="font-mono text-xs px-2 py-0.5 rounded bg-panel-raised border border-line text-ink">
+                    {hackathonQ.data.score.capped_total}/20 pts (raw {hackathonQ.data.score.raw_total})
+                  </span>
+                )}
+              </div>
+
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                disabled={collectHackathonMutation.isPending}
+                onClick={() => collectHackathonMutation.mutate()}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>
+                  {collectHackathonMutation.isPending
+                    ? "Mengumpulkan DEEP_* & Subpages..."
+                    : "Collect Favicon, Subpages & DEEP_*"}
+                </span>
+              </Button>
+
+              {hackathonQ.data && (
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between text-ink-2">
+                    <span>ID: <code className="text-ink">{hackathonQ.data.submission_id}</code></span>
+                    <span>
+                      AUTO: {hackathonQ.data.score.auto_items} · SEMI: {hackathonQ.data.score.semi_items} · JURI: {hackathonQ.data.score.juri_items}
+                    </span>
+                  </div>
+
+                  <div className="max-h-40 overflow-y-auto space-y-1 border border-line rounded p-2 bg-panel-subtle">
+                    {hackathonQ.data.checklist.items.map((it) => (
+                      <div key={it.code} className="flex items-start gap-1.5">
+                        <span className={it.passed ? "text-emerald-600 font-bold" : "text-amber-600 font-bold"}>
+                          {it.passed ? "✓" : "!"}
+                        </span>
+                        <span className="text-ink-2 leading-tight">{it.label}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-1.5 pt-2 border-t border-line">
+                    <Label htmlFor="hk-ticket-ref">Catat Tiket Abuse / Aduan</Label>
+                    <Input
+                      id="hk-ticket-ch"
+                      value={ticketChannel}
+                      onChange={(e) => setTicketChannel(e.target.value)}
+                      placeholder="Abuse hosting / Komdigi"
+                    />
+                    <Input
+                      id="hk-ticket-dest"
+                      value={ticketDest}
+                      onChange={(e) => setTicketDest(e.target.value)}
+                      placeholder="Tujuan (mis. IDCloudHost / AduanKonten)"
+                    />
+                    <div className="flex gap-1.5">
+                      <Input
+                        id="hk-ticket-ref"
+                        value={ticketRef}
+                        onChange={(e) => setTicketRef(e.target.value)}
+                        placeholder="Ref ID (mis. HS-2291-XYZ)"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={!ticketRef.trim() || addTicketMutation.isPending}
+                        onClick={() => addTicketMutation.mutate()}
+                      >
+                        Simpan
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 pt-2 border-t border-line">
+                    <div className="grid grid-cols-2 gap-2">
+                      <a
+                        href={`/api/domains/${id}/hackathon-export?format=claims&save=true`}
+                        title="Format ringkas sesuai Handbook Hackathon 303 Lampiran B"
+                        className="inline-flex items-center justify-center rounded-[5px] border border-line bg-panel-raised px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-panel-subtle"
+                      >
+                        claims.json (Hackathon)
+                      </a>
+                      <a
+                        href={`/api/domains/${id}/hackathon-export?format=websentinel&save=false`}
+                        title="Data forensik lengkap WebSentinel ID"
+                        className="inline-flex items-center justify-center rounded-[5px] border border-line bg-panel-raised px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-panel-subtle"
+                      >
+                        websentinel.json
+                      </a>
+                    </div>
+                    <a
+                      href={`/api/domains/${id}/hackathon-export?format=pdf&save=true`}
+                      className="w-full inline-flex items-center justify-center rounded-[5px] bg-ink text-panel px-2.5 py-1.5 text-xs font-medium hover:opacity-90"
+                    >
+                      Unduh dossier.pdf (Hackathon 303)
+                    </a>
+                  </div>
                 </div>
               )}
             </section>

@@ -1,4 +1,5 @@
 pub mod browser;
+pub mod hackathon;
 pub mod metadata;
 pub mod ssrf;
 pub mod storage;

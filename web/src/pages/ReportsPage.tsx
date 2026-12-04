@@ -376,14 +376,21 @@ export function ReportsPage({ userRole }: { userRole: UserRole }) {
 
                     {/* Connected Export Button Group */}
                     <div className="inline-flex rounded-[6px] border border-line-strong overflow-hidden divide-x divide-line-strong shrink-0">
-                      {(["pdf", "json", "csv"] as const).map((fmt) => (
+                      {(
+                        [
+                          { fmt: "pdf", label: "PDF" },
+                          { fmt: "claims", label: "claims.json" },
+                          { fmt: "json", label: "WebSentinel JSON" },
+                          { fmt: "csv", label: "CSV" },
+                        ] as const
+                      ).map(({ fmt, label }) => (
                         <a
                           key={fmt}
                           href={`/api/reports/${detailQ.data!.report.id}/export?format=${fmt}`}
-                          className="inline-flex items-center gap-1.5 h-8 px-2.5 bg-panel text-xs font-medium text-ink hover:bg-panel-raised transition-colors uppercase font-mono"
+                          className="inline-flex items-center gap-1.5 h-8 px-2.5 bg-panel text-xs font-medium text-ink hover:bg-panel-raised transition-colors font-mono"
                         >
                           <Download className="w-3 h-3 text-ink-3" />
-                          <span>{fmt}</span>
+                          <span>{label}</span>
                         </a>
                       ))}
                     </div>

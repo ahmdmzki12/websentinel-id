@@ -83,6 +83,27 @@ impl ThreatCategory {
             Self::Unknown => "Belum Terklasifikasi",
         }
     }
+
+    /// Official Hackathon 303 `category_claim` mapping (Handbook Section 5.1).
+    pub fn hackathon_category_claim(&self) -> &'static str {
+        match self {
+            Self::OnlineGambling => "judol",
+            Self::Phishing | Self::OnlineScam | Self::IllegalLending | Self::IllegalInvestment => {
+                "penipuan"
+            }
+            Self::OtherIllegal => "ilegal_lain",
+            Self::Benign | Self::Unknown => "tidak_yakin",
+        }
+    }
+
+    pub fn from_hackathon_claim(claim: &str) -> Self {
+        match claim.trim().to_ascii_lowercase().as_str() {
+            "judol" => Self::OnlineGambling,
+            "penipuan" => Self::OnlineScam,
+            "ilegal_lain" => Self::OtherIllegal,
+            _ => Self::Unknown,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, ToSchema)]
@@ -137,8 +158,8 @@ impl EntityKind {
     pub fn default_strength(&self) -> i16 {
         match self {
             Self::BankAccount | Self::Ewallet | Self::CryptoAddress => 2,
-            Self::Phone | Self::Whatsapp | Self::Telegram | Self::AnalyticsId => 1,
-            Self::Qris | Self::Email | Self::FaviconHash | Self::Ip | Self::Nameserver => 0,
+            Self::Phone | Self::Whatsapp | Self::Telegram | Self::AnalyticsId | Self::FaviconHash => 1,
+            Self::Qris | Self::Email | Self::Ip | Self::Nameserver => 0,
         }
     }
 

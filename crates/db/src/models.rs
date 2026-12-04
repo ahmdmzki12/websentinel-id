@@ -309,3 +309,28 @@ pub struct CrawlerSettingsRow {
     pub updated_by: Option<i64>,
     pub updated_at: DateTime<Utc>,
 }
+
+#[derive(Debug, Clone, FromRow, Serialize, Deserialize, ToSchema)]
+pub struct DomainForensicsRow {
+    pub domain_id: i64,
+    pub forensics: serde_json::Value,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, FromRow, Serialize, Deserialize, ToSchema)]
+pub struct HackathonSubmissionRow {
+    pub id: i64,
+    pub submission_id: String,
+    pub domain_id: i64,
+    pub cluster_id: Option<i64>,
+    pub seed_domain: String,
+    pub category_claim: String,
+    pub found_at: DateTime<Utc>,
+    pub claims_json: serde_json::Value,
+    pub score_raw: i32,
+    pub score_capped: i32,
+    pub edit_count: i32,
+    pub submitted_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}

@@ -1,3 +1,5 @@
+pub mod hackathon;
+
 use anyhow::Result;
 use chrono::{DateTime, FixedOffset, Utc};
 use serde::{Deserialize, Serialize};
@@ -1296,7 +1298,7 @@ enum FallbackLineKind {
 }
 
 /// Structured multi-page A4 PDF 1.4 writer (Helvetica + Helvetica-Bold + Courier) requiring zero external binaries.
-fn build_builtin_a4_pdf(text: &str, report_no: &str) -> Vec<u8> {
+pub(crate) fn build_builtin_a4_pdf(text: &str, report_no: &str) -> Vec<u8> {
     let mut lines: Vec<(FallbackLineKind, String)> = Vec::new();
     for (idx, raw) in text.lines().enumerate() {
         let trimmed = raw.trim_end();

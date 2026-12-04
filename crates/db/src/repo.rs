@@ -2707,3 +2707,144 @@ pub async fn update_crawler_settings(
     .await?;
     Ok(row)
 }
+
+pub async fn get_domain_forensics(
+    pool: &PgPool,
+    domain_id: i64,
+) -> Result<Option<websentinel_core::DomainHackathonForensics>> {
+    let row: Option<(serde_json::Value,)> =
+        sqlx::query_as("SELECT forensics FROM domain_forensics WHERE domain_id = $1")
+            .bind(domain_id)
+            .fetch_optional(pool)
+            .await?;
+    Ok(row.and_then(|(v,)| serde_json::from_value(v).ok()))
+}
+
+pub async fn upsert_domain_forensics(
+    pool: &PgPool,
+    domain_id: i64,
+    forensics: &websentinel_core::DomainHackathonForensics,
+) -> Result<()> {
+    let val = serde_json::to_value(forensics)?;
+    sqlx::query(
+        "INSERT INTO domain_forensics (domain_id, forensics, updated_at)
+         VALUES ($1, $2, now())
+         ON CONFLICT (domain_id) DO UPDATE SET forensics = EXCLUDED.forensics, updated_at = now()",
+    )
+    .bind(domain_id)
+    .bind(val)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn get_hackathon_submission_by_domain(
+    pool: &PgPool,
+    domain_id: i64,
+) -> Result<Option<HackathonSubmissionRow>> {
+    let row = sqlx::query_as::<_, HackathonSubmissionRow>(
+        "SELECT id, submission_id, domain_id, cluster_id, seed_domain, category_claim, found_at,
+                claims_json, score_raw, score_capped, edit_count, submitted_at, created_at, updated_at
+         FROM hackathon_submissions
+         WHERE domain_id = $1
+         ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(domain_id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row)
+}
+
+pub async fn list_hackathon_submissions(pool: &PgPool) -> Result<Vec<HackathonSubmissionRow>> {
+    let rows = sqlx::query_as::<_, HackathonSubmissionRow>(
+        "SELECT id, submission_id, domain_id, cluster_id, seed_domain, category_claim, found_at,
+                claims_json, score_raw, score_capped, edit_count, submitted_at, created_at, updated_at
+         FROM hackathon_submissions
+         ORDER BY created_at DESC LIMIT 100",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}
+
+pub async fn save_hackathon_submission(
+    pool: &PgPool,
+    domain_id: i64,
+    cluster_id: Option<i64>,
+    claims: &websentinel_core::HackathonClaimsJson,
+    found_at: DateTime<Utc>,
+    score_raw: i32,
+    score_capped: i32,
+    mark_submitted: bool,
+) -> Result<HackathonSubmissionRow> {
+    let existing = get_hackathon_submission_by_domain(pool, domain_id).await?;
+    let claims_val = serde_json::to_value(claims)?;
+    if let Some(prev) = existing {
+        let row = sqlx::query_as::<_, HackathonSubmissionRow>(
+            "UPDATE hackathon_submissions
+             SET cluster_id = $2,
+                 seed_domain = $3,
+                 category_claim = $4,
+                 found_at = $5,
+                 claims_json = $6,
+                 score_raw = $7,
+                 score_capped = $8,
+                 edit_count = edit_count + 1,
+                 submitted_at = COALESCE(submitted_at, CASE WHEN $9 THEN now() ELSE NULL END),
+                 updated_at = now()
+             WHERE id = $1
+             RETURNING id, submission_id, domain_id, cluster_id, seed_domain, category_claim, found_at,
+                       claims_json, score_raw, score_capped, edit_count, submitted_at, created_at, updated_at",
+        )
+        .bind(prev.id)
+        .bind(cluster_id)
+        .bind(&claims.seed_domain)
+        .bind(&claims.category_claim)
+        .bind(found_at)
+        .bind(claims_val)
+        .bind(score_raw)
+        .bind(score_capped)
+        .bind(mark_submitted)
+        .fetch_one(pool)
+        .await?;
+        return Ok(row);
+    }
+
+    let (seq,): (i64,) = sqlx::query_as("SELECT nextval('hackathon_sub_seq')")
+        .fetch_one(pool)
+        .await?;
+    let sub_id = if claims.submission_id.trim().is_empty() || claims.submission_id == "AUTO" {
+        format!("SUB-{seq:06}")
+    } else {
+        claims.submission_id.clone()
+    };
+
+    let row = sqlx::query_as::<_, HackathonSubmissionRow>(
+        "INSERT INTO hackathon_submissions
+            (submission_id, domain_id, cluster_id, seed_domain, category_claim, found_at,
+             claims_json, score_raw, score_capped, submitted_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CASE WHEN $10 THEN now() ELSE NULL END)
+         RETURNING id, submission_id, domain_id, cluster_id, seed_domain, category_claim, found_at,
+                   claims_json, score_raw, score_capped, edit_count, submitted_at, created_at, updated_at",
+    )
+    .bind(sub_id)
+    .bind(domain_id)
+    .bind(cluster_id)
+    .bind(&claims.seed_domain)
+    .bind(&claims.category_claim)
+    .bind(found_at)
+    .bind(claims_val)
+    .bind(score_raw)
+    .bind(score_capped)
+    .bind(mark_submitted)
+    .fetch_one(pool)
+    .await?;
+    Ok(row)
+}
+
+pub async fn next_hackathon_submission_id_preview(pool: &PgPool) -> Result<String> {
+    let (cnt,): (i64,) = sqlx::query_as("SELECT count(*) + 1 FROM hackathon_submissions")
+        .fetch_one(pool)
+        .await?;
+    Ok(format!("SUB-{cnt:06}"))
+}

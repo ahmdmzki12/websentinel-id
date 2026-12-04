@@ -126,6 +126,12 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/snapshots/{id}/html", get(routes::get_snapshot_html))
         .route("/api/domains/{id}/recheck", post(routes::trigger_domain_recheck))
         .route("/api/domains/{id}/cloaking-probe", post(routes::trigger_domain_cloaking_probe))
+        // Hackathon 303 Dossier, claims.json & deep collection
+        .route("/api/domains/{id}/hackathon-dossier", get(routes::get_domain_hackathon_dossier))
+        .route("/api/domains/{id}/hackathon-collect", post(routes::trigger_domain_hackathon_collect))
+        .route("/api/domains/{id}/hackathon-forensics", patch(routes::patch_domain_hackathon_forensics))
+        .route("/api/domains/{id}/hackathon-export", get(routes::export_domain_hackathon_dossier))
+        .route("/api/hackathon/submissions", get(routes::list_hackathon_submissions))
         // Review
         .route("/api/review-queue", get(routes::get_review_queue))
         .route("/api/domains/{id}/reviews", post(routes::submit_review))

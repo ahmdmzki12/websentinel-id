@@ -65,6 +65,16 @@ pub async fn capture_with_chromium(
     chromium_bin: Option<&str>,
     url: &str,
 ) -> Result<Option<BrowserCapture>> {
+    capture_with_chromium_viewport(chromium_bin, url, 1440, 900).await
+}
+
+/// Headless Chromium capture at an explicit viewport (default 1440x900 for Hackathon 303 dossiers).
+pub async fn capture_with_chromium_viewport(
+    chromium_bin: Option<&str>,
+    url: &str,
+    width: u32,
+    height: u32,
+) -> Result<Option<BrowserCapture>> {
     let Some(bin) = chromium_bin.filter(|b| !b.trim().is_empty()) else {
         return Ok(None);
     };
@@ -97,7 +107,7 @@ pub async fn capture_with_chromium(
             "--hide-scrollbars",
             "--mute-audio",
             "--host-resolver-rules=MAP localhost 0.0.0.0, MAP *.local 0.0.0.0, MAP *.internal 0.0.0.0",
-            "--window-size=1280,900",
+            &format!("--window-size={width},{height}"),
             "--virtual-time-budget=4500",
         ])
         .arg(format!("--user-data-dir={}", profile_dir.display()))

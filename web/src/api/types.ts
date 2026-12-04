@@ -7,6 +7,68 @@ export interface SessionUser {
   role: UserRole;
 }
 
+export interface HackathonClaimEntry {
+  item_code: string;
+  evidence_page: number;
+  ref_id?: string | null;
+}
+
+export interface HackathonClaimsJson {
+  submission_id: string;
+  team: string;
+  seed_domain: string;
+  category_claim: string;
+  found_at: string;
+  claims: HackathonClaimEntry[];
+  cluster_claim: string[];
+  tools_used: string[];
+  ai_used: string[];
+  contact: string;
+}
+
+export interface HackathonScoreBreakdown {
+  raw_total: number;
+  capped_total: number;
+  auto_items: number;
+  semi_items: number;
+  juri_items: number;
+  highest_action: string | null;
+  has_valid_auto_ticket: boolean;
+  has_valid_non_five_item: boolean;
+  warnings: string[];
+}
+
+export interface ChecklistItemResult {
+  code: string;
+  label: string;
+  passed: boolean;
+  severity: string;
+  detail: string;
+}
+
+export interface HackathonChecklistReport {
+  passed: boolean;
+  items: ChecklistItemResult[];
+  score: HackathonScoreBreakdown;
+  pdf_bytes: number;
+  has_text_layer: boolean;
+}
+
+export interface HackathonDossierResponse {
+  submission_id: string;
+  claims: HackathonClaimsJson;
+  claims_json_pretty: string;
+  score: HackathonScoreBreakdown;
+  checklist: HackathonChecklistReport;
+  forensics: {
+    favicon_mmh3?: number | null;
+    archive_permalink?: string | null;
+    deep_probes?: Array<{ path: string; http_status?: number | null; matched: boolean; note: string }>;
+    subpages?: Array<{ path: string; http_status?: number | null; discovered_mirrors: string[] }>;
+    abuse_tickets?: Array<{ channel: string; destination: string; ref_id: string; status: string; item_code: string }>;
+  };
+}
+
 export interface Reason {
   signal: string;
   excerpt: string;

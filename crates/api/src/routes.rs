@@ -23,9 +23,10 @@ use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 use websentinel_core::broker::{STREAM_FETCH, STREAM_RECHECK};
 use websentinel_core::{
-    CloakingSummary, CtaLink, DomainStatus, EntityKind, LexiconMatch, QueueStats, Reason,
-    ReportChannel, ReportStatus, ReviewDecision, SessionUser, SourceKind, ThreatCategory,
-    UserRole, Verdict, mask_identifier,
+    AbuseTicketRecord, CloakingSummary, CtaLink, DomainHackathonForensics, DomainStatus,
+    EntityKind, HackathonClaimsJson, HackathonScoreBreakdown, LexiconMatch, PaymentInstrument,
+    QueueStats, Reason, ReportChannel, ReportStatus, ReviewDecision, SessionUser, SignalClass,
+    SourceKind, ThreatCategory, UserRole, Verdict, mask_identifier,
 };
 use websentinel_db::models::*;
 use websentinel_db::repo::{
@@ -33,6 +34,11 @@ use websentinel_db::repo::{
 };
 use websentinel_extractors::{enrich_reasons_with_locations, extract_cta_links};
 use websentinel_fetcher::browser::detect_image_mime;
+use websentinel_reporting::hackathon::{
+    ClusterMemberEvidence, DossierScreenshot, HackathonChecklistReport, HackathonDossierInput,
+    HackathonPackage, build_hackathon_package, export_hackathon_dossier_pdf,
+    validate_hackathon_checklist,
+};
 use websentinel_reporting::{
     ChannelTemplate, ReportBundle, build_default_summary, channel_template, export_csv,
     export_json, export_pdf, format_wib, render_copy_block, validate_channel_payload,
@@ -1214,12 +1220,34 @@ pub async fn export_report(
                     (
                         header::CONTENT_DISPOSITION,
                         HeaderValue::from_str(&format!(
-                            "attachment; filename=\"{filename_base}.json\""
+                            "attachment; filename=\"{filename_base}-websentinel.json\""
                         ))
                         .unwrap(),
                     ),
                 ],
                 bytes,
+            )
+                .into_response())
+        }
+        "claims" => {
+            let first_item = bundle.items.first().ok_or_else(|| {
+                ApiError::bad_request("Laporan tidak memiliki item domain untuk dibuatkan claims.json.")
+            })?;
+            let (input, _) = load_hackathon_input(&state, first_item.domain_id, user.role).await?;
+            let pkg = build_hackathon_package(&input);
+            Ok((
+                StatusCode::OK,
+                [
+                    (header::CONTENT_TYPE, HeaderValue::from_static("application/json")),
+                    (
+                        header::CONTENT_DISPOSITION,
+                        HeaderValue::from_str(&format!(
+                            "attachment; filename=\"{filename_base}-claims.json\""
+                        ))
+                        .unwrap(),
+                    ),
+                ],
+                pkg.claims_json_pretty.into_bytes(),
             )
                 .into_response())
         }
@@ -1912,4 +1940,444 @@ pub async fn admin_list_discovery_runs(
 ) -> ApiResult<Json<Vec<DiscoveryRunRow>>> {
     require_admin(&user)?;
     Ok(Json(repo::list_recent_discovery_runs(&state.pool, 20).await?))
+}
+
+// ----- Hackathon 303 Forensics, Dossier & claims.json -----
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct HackathonDossierResponse {
+    pub submission_id: String,
+    pub claims: HackathonClaimsJson,
+    pub claims_json_pretty: String,
+    pub score: HackathonScoreBreakdown,
+    pub checklist: HackathonChecklistReport,
+    pub forensics: DomainHackathonForensics,
+    pub cluster_members: Vec<ClusterMemberEvidence>,
+    pub existing_submission: Option<HackathonSubmissionRow>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct HackathonExportQuery {
+    pub format: Option<String>,
+    pub save: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct PatchHackathonForensicsRequest {
+    pub archive_permalink: Option<String>,
+    pub origin_ip_leak: Option<String>,
+    pub min_deposit: Option<String>,
+    pub min_withdraw: Option<String>,
+    pub operating_hours: Option<String>,
+    pub write_rollback_note: Option<String>,
+    pub safe_browsing: Option<String>,
+    pub google_index_count: Option<i64>,
+    pub google_index_query: Option<String>,
+    pub play_store_status: Option<String>,
+    pub add_ticket: Option<AbuseTicketRecord>,
+    pub add_payment_instrument: Option<PaymentInstrument>,
+}
+
+async fn load_hackathon_input(
+    state: &AppState,
+    domain_id: i64,
+    role: UserRole,
+) -> ApiResult<(
+    HackathonDossierInput,
+    Option<HackathonSubmissionRow>,
+)> {
+    let domain = repo::get_domain(&state.pool, domain_id)
+        .await?
+        .ok_or_else(|| ApiError::not_found("Domain tidak ditemukan."))?;
+    let snap_id = domain
+        .latest_snapshot_id
+        .ok_or_else(|| ApiError::bad_request("Domain belum memiliki snapshot bukti."))?;
+    let snapshot = repo::get_snapshot(&state.pool, snap_id)
+        .await?
+        .ok_or_else(|| ApiError::not_found("Snapshot tidak ditemukan."))?;
+    let analysis = if let Some(aid) = domain.latest_analysis_id {
+        repo::get_analysis(&state.pool, aid).await?
+    } else {
+        None
+    };
+    let intel = repo::get_domain_intel(&state.pool, domain.id).await?;
+    let entities = mask_entities_if_viewer(role, repo::list_domain_entities(&state.pool, domain.id).await?);
+    let forensics = repo::get_domain_forensics(&state.pool, domain.id)
+        .await?
+        .unwrap_or_default();
+
+    let existing_sub = repo::get_hackathon_submission_by_domain(&state.pool, domain.id).await?;
+    let submission_id = match &existing_sub {
+        Some(s) => s.submission_id.clone(),
+        None => repo::next_hackathon_submission_id_preview(&state.pool)
+            .await
+            .unwrap_or_else(|_| format!("SUB-{:06}", domain.id)),
+    };
+
+    // Build independent cluster member matrix when domain belongs to a cluster
+    let mut cluster_members = Vec::new();
+    if let Some(cid) = domain.cluster_id {
+        if let Ok(Some((_, mems, _, _))) = repo::get_cluster_detail(&state.pool, cid).await {
+            for mem in mems.into_iter().take(25) {
+                let mem_ents = repo::list_domain_entities(&state.pool, mem.id)
+                    .await
+                    .unwrap_or_default();
+                let mem_forensics = repo::get_domain_forensics(&state.pool, mem.id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default();
+                let mem_snap = if let Some(msid) = mem.latest_snapshot_id {
+                    repo::get_snapshot(&state.pool, msid).await.ok().flatten()
+                } else {
+                    None
+                };
+
+                let mut tracker_ids = Vec::new();
+                for e in &mem_ents {
+                    if e.kind == EntityKind::AnalyticsId {
+                        tracker_ids.push(e.value.clone());
+                    }
+                }
+                let san_domains = mem_snap
+                    .as_ref()
+                    .and_then(|s| s.tls.as_ref())
+                    .and_then(|t| t.get("san"))
+                    .and_then(|a| a.as_array())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|v| v.as_str().map(String::from))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
+
+                let mut signal_classes = Vec::new();
+                if mem_forensics.favicon_mmh3.is_some() || !tracker_ids.is_empty() {
+                    signal_classes.push(SignalClass::ContentTracker);
+                }
+                if san_domains.len() > 1 || !mem_forensics.ads_audit.apk_packages.is_empty() {
+                    signal_classes.push(SignalClass::Certificate);
+                }
+                if mem_forensics.origin_ip_leak.is_some()
+                    || mem_ents.iter().any(|e| matches!(e.kind, EntityKind::Ip | EntityKind::Nameserver))
+                {
+                    signal_classes.push(SignalClass::Infrastructure);
+                }
+
+                cluster_members.push(ClusterMemberEvidence {
+                    domain_id: mem.id,
+                    site_key: mem.site_key,
+                    favicon_mmh3: mem_forensics.favicon_mmh3,
+                    tracker_ids,
+                    san_domains,
+                    origin_ip: mem_forensics.origin_ip_leak,
+                    apk_packages: mem_forensics.ads_audit.apk_packages,
+                    signal_classes,
+                });
+            }
+        }
+    }
+
+    let mut screenshots = Vec::new();
+    if let Some(key) = snapshot.screenshot_object_key.as_deref() {
+        let data_uri = if let Ok(bytes) = state.evidence.read_bytes(key).await {
+            let mime = detect_image_mime(&bytes);
+            let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+            Some(format!("data:{mime};base64,{b64}"))
+        } else {
+            None
+        };
+        screenshots.push(DossierScreenshot {
+            slot: "main".into(),
+            label: "Screenshot 01 | Halaman utama".into(),
+            url: snapshot
+                .final_url
+                .clone()
+                .unwrap_or_else(|| snapshot.requested_url.clone()),
+            captured_at_wib: format_wib(snapshot.fetched_at),
+            viewport: "1440x900".into(),
+            data_uri,
+        });
+    }
+
+    let netra_host = state
+        .cfg
+        .llm_api_base_url
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .split('/')
+        .next()
+        .unwrap_or("api.netra.sh");
+    let ai_descriptor = format!("{} via {}", state.cfg.llm_model, netra_host);
+    let ai_used = vec![ai_descriptor.clone()];
+    let ai_method_note = format!(
+        "Model {} digunakan untuk klasifikasi kategori, ekstraksi field pembayaran, dan penyusunan ringkasan. Seluruh klaim tetap diverifikasi manual terhadap respons HTTP mentah.",
+        ai_descriptor
+    );
+
+    let input = HackathonDossierInput {
+        submission_id,
+        team: state.cfg.hackathon_team_name.clone(),
+        contact: state.cfg.hackathon_contact_email.clone(),
+        found_at: snapshot.fetched_at,
+        submitted_at: Utc::now(),
+        domain,
+        snapshot,
+        analysis,
+        intel,
+        entities,
+        forensics,
+        cluster_id: None,
+        cluster_members,
+        screenshots,
+        tools_used: vec![
+            "websentinel-id".into(),
+            "reqwest-ssrf-fetcher".into(),
+            "crt.sh".into(),
+            "hickory-dns".into(),
+        ],
+        ai_used,
+        ai_method_note,
+    };
+    let mut input = input;
+    input.cluster_id = input.domain.cluster_id;
+
+    Ok((input, existing_sub))
+}
+
+pub async fn get_domain_hackathon_dossier(
+    AuthUser(user): AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<HackathonDossierResponse>> {
+    let (input, existing_sub) = load_hackathon_input(&state, id, user.role).await?;
+    let pkg: HackathonPackage = build_hackathon_package(&input);
+    Ok(Json(HackathonDossierResponse {
+        submission_id: pkg.claims.submission_id.clone(),
+        claims: pkg.claims,
+        claims_json_pretty: pkg.claims_json_pretty,
+        score: pkg.score,
+        checklist: pkg.checklist,
+        forensics: input.forensics,
+        cluster_members: input.cluster_members,
+        existing_submission: existing_sub,
+    }))
+}
+
+pub async fn trigger_domain_hackathon_collect(
+    AuthUser(user): AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<DomainHackathonForensics>> {
+    require_reviewer(&user)?;
+    let forensics = state
+        .pipeline
+        .run_hackathon_deep_collect(id)
+        .await
+        .map_err(|e| ApiError::conflict(format!("Gagal mengumpulkan bukti Hackathon: {e}")))?;
+    repo::write_audit(
+        &state.pool,
+        Some(user.id),
+        "domain.hackathon_collect",
+        "domain",
+        Some(id),
+        serde_json::json!({
+            "subpages": forensics.subpages.len(),
+            "deep_probes": forensics.deep_probes.len(),
+            "favicon_mmh3": forensics.favicon_mmh3,
+        }),
+    )
+    .await?;
+    Ok(Json(forensics))
+}
+
+pub async fn patch_domain_hackathon_forensics(
+    AuthUser(user): AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(req): Json<PatchHackathonForensicsRequest>,
+) -> ApiResult<Json<DomainHackathonForensics>> {
+    require_reviewer(&user)?;
+    let _ = repo::get_domain(&state.pool, id)
+        .await?
+        .ok_or_else(|| ApiError::not_found("Domain tidak ditemukan."))?;
+    let mut f = repo::get_domain_forensics(&state.pool, id)
+        .await?
+        .unwrap_or_default();
+
+    if let Some(v) = req.archive_permalink {
+        f.archive_permalink = Some(v).filter(|s| !s.trim().is_empty());
+    }
+    if let Some(v) = req.origin_ip_leak {
+        f.origin_ip_leak = Some(v).filter(|s| !s.trim().is_empty());
+    }
+    if let Some(v) = req.min_deposit {
+        f.min_deposit = Some(v).filter(|s| !s.trim().is_empty());
+    }
+    if let Some(v) = req.min_withdraw {
+        f.min_withdraw = Some(v).filter(|s| !s.trim().is_empty());
+    }
+    if let Some(v) = req.operating_hours {
+        f.operating_hours = Some(v).filter(|s| !s.trim().is_empty());
+    }
+    if let Some(v) = req.write_rollback_note {
+        f.write_rollback_note = Some(v).filter(|s| !s.trim().is_empty());
+    }
+    if let Some(v) = req.safe_browsing {
+        f.baseline.safe_browsing = v;
+    }
+    if let Some(v) = req.google_index_count {
+        f.baseline.google_index_count = Some(v);
+    }
+    if let Some(v) = req.google_index_query {
+        f.baseline.google_index_query = Some(v);
+    }
+    if let Some(v) = req.play_store_status {
+        f.baseline.play_store_status = Some(v);
+    }
+    if let Some(ticket) = req.add_ticket {
+        if ticket.ref_id.trim().is_empty() {
+            return Err(ApiError::bad_request("Nomor tiket / ref_id tidak boleh kosong."));
+        }
+        f.abuse_tickets.push(ticket);
+    }
+    if let Some(inst) = req.add_payment_instrument {
+        f.payment_instruments.push(inst);
+    }
+
+    repo::upsert_domain_forensics(&state.pool, id, &f).await?;
+    Ok(Json(f))
+}
+
+pub async fn export_domain_hackathon_dossier(
+    AuthUser(user): AuthUser,
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Query(q): Query<HackathonExportQuery>,
+) -> ApiResult<Response> {
+    let (input, _) = load_hackathon_input(&state, id, user.role).await?;
+    let pkg = build_hackathon_package(&input);
+    let fmt = q.format.as_deref().unwrap_or("pdf").to_ascii_lowercase();
+
+    if q.save.unwrap_or(false) {
+        let _ = repo::save_hackathon_submission(
+            &state.pool,
+            id,
+            input.cluster_id,
+            &pkg.claims,
+            input.found_at,
+            pkg.score.raw_total as i32,
+            pkg.score.capped_total as i32,
+            true,
+        )
+        .await?;
+    }
+
+    let safe_name = pkg.claims.seed_domain.replace('.', "-");
+    match fmt.as_str() {
+        "claims" | "json" | "hackathon" => Ok((
+            StatusCode::OK,
+            [
+                (header::CONTENT_TYPE, HeaderValue::from_static("application/json")),
+                (
+                    header::CONTENT_DISPOSITION,
+                    HeaderValue::from_str(&format!(
+                        "attachment; filename=\"{safe_name}-claims.json\""
+                    ))
+                    .unwrap(),
+                ),
+            ],
+            pkg.claims_json_pretty.into_bytes(),
+        )
+            .into_response()),
+        "websentinel" | "websentinel_json" => {
+            let full_bundle = serde_json::json!({
+                "format": "websentinel-forensic-v1",
+                "exported_at_wib": format_wib(Utc::now()),
+                "domain": input.domain,
+                "snapshot": input.snapshot,
+                "analysis": input.analysis,
+                "intel": input.intel,
+                "entities": input.entities,
+                "forensics": input.forensics,
+                "cluster_members": input.cluster_members,
+                "hackathon_claims": pkg.claims,
+                "hackathon_score": pkg.score,
+                "hackathon_checklist": pkg.checklist,
+            });
+            let bytes = serde_json::to_vec_pretty(&full_bundle).map_err(anyhow::Error::from)?;
+            Ok((
+                StatusCode::OK,
+                [
+                    (header::CONTENT_TYPE, HeaderValue::from_static("application/json")),
+                    (
+                        header::CONTENT_DISPOSITION,
+                        HeaderValue::from_str(&format!(
+                            "attachment; filename=\"{safe_name}-websentinel.json\""
+                        ))
+                        .unwrap(),
+                    ),
+                ],
+                bytes,
+            )
+                .into_response())
+        }
+        "html" => Ok((
+            StatusCode::OK,
+            [(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("text/html; charset=utf-8"),
+            )],
+            pkg.html.into_bytes(),
+        )
+            .into_response()),
+        "pdf" => {
+            let pdf_bytes = export_hackathon_dossier_pdf(
+                &pkg,
+                &input,
+                state.cfg.chromium_bin.as_deref(),
+            )
+            .await?;
+            let has_text_layer = pdf_bytes.windows(3).any(|w| w == b" Tj" || w == b" TJ")
+                || pdf_bytes.windows(5).any(|w| w == b"/Font");
+            let check = validate_hackathon_checklist(
+                &input,
+                &pkg.claims,
+                &pkg.score,
+                pdf_bytes.len(),
+                has_text_layer,
+            );
+            if pdf_bytes.len() > 25 * 1024 * 1024 {
+                return Err(ApiError::conflict("Ukuran PDF melebihi batas 25 MB Hackathon 303."));
+            }
+            let checklist_header = if check.passed { "pass" } else { "warn" };
+            Ok((
+                StatusCode::OK,
+                [
+                    (header::CONTENT_TYPE, HeaderValue::from_static("application/pdf")),
+                    (
+                        header::HeaderName::from_static("x-hackathon-checklist"),
+                        HeaderValue::from_static(checklist_header),
+                    ),
+                    (
+                        header::CONTENT_DISPOSITION,
+                        HeaderValue::from_str(&format!(
+                            "attachment; filename=\"{safe_name}-dossier.pdf\""
+                        ))
+                        .unwrap(),
+                    ),
+                ],
+                pdf_bytes,
+            )
+                .into_response())
+        }
+        _ => Err(ApiError::bad_request("Format ekspor harus pdf, claims, atau html.")),
+    }
+}
+
+pub async fn list_hackathon_submissions(
+    AuthUser(_user): AuthUser,
+    State(state): State<AppState>,
+) -> ApiResult<Json<Vec<HackathonSubmissionRow>>> {
+    Ok(Json(repo::list_hackathon_submissions(&state.pool).await?))
 }

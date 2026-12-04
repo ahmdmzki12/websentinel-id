@@ -26,13 +26,18 @@ pub struct AppConfig {
     pub config_dir: PathBuf,
     pub fixtures_dir: PathBuf,
 
-    // LLM settings (OpenAI-compatible endpoint)
+    // LLM settings (OpenAI-compatible endpoint, including Netra Runtime)
     pub llm_api_base_url: String,
     pub llm_api_key: String,
     pub llm_model: String,
+    pub llm_rpm_limit: u32,
     pub llm_daily_budget_usd: f64,
     pub llm_input_cost_per_1m: f64,
     pub llm_output_cost_per_1m: f64,
+
+    // Hackathon 303 metadata
+    pub hackathon_team_name: String,
+    pub hackathon_contact_email: String,
 
     // Scoring & thresholds
     pub w_llm: f64,
@@ -105,13 +110,22 @@ impl AppConfig {
 
         let llm_api_base_url = env_opt("API_BASE_URL")
             .or_else(|| env_opt("LLM_API_BASE_URL"))
-            .unwrap_or_else(|| "https://api.openai.com/v1".to_string());
+            .unwrap_or_else(|| "https://api.netra.sh/v1".to_string());
         let llm_api_key = env_opt("API_KEY")
             .or_else(|| env_opt("LLM_API_KEY"))
             .unwrap_or_default();
         let llm_model = env_opt("MODEL")
             .or_else(|| env_opt("LLM_MODEL"))
-            .unwrap_or_else(|| "gpt-4o-mini".to_string());
+            .unwrap_or_else(|| "deepseek/deepseek-v4.1-flash:uncensored".to_string());
+        let llm_rpm_limit = env::var("LLM_RPM_LIMIT")
+            .ok()
+            .and_then(|v| v.parse::<u32>().ok())
+            .map(|v| v.clamp(1, 300))
+            .unwrap_or(30);
+        let seed_admin_email = env_str("SEED_ADMIN_EMAIL", "admin@websentinel.id");
+        let hackathon_team_name = env_str("HACKATHON_TEAM_NAME", "WebSentinel ID");
+        let hackathon_contact_email = env_opt("HACKATHON_CONTACT_EMAIL")
+            .unwrap_or_else(|| seed_admin_email.clone());
 
         let cors_origins = env_str("CORS_ORIGINS", "http://localhost:5173,http://localhost:3000")
             .split(',')
@@ -156,9 +170,13 @@ impl AppConfig {
             llm_api_base_url,
             llm_api_key,
             llm_model,
+            llm_rpm_limit,
             llm_daily_budget_usd: env_f64("LLM_DAILY_BUDGET_USD", 5.0),
             llm_input_cost_per_1m: env_f64("LLM_INPUT_COST_PER_1M", 0.15),
             llm_output_cost_per_1m: env_f64("LLM_OUTPUT_COST_PER_1M", 0.60),
+
+            hackathon_team_name,
+            hackathon_contact_email,
 
             w_llm: env_f64("W_LLM", 0.7),
             w_heur: env_f64("W_HEUR", 0.3),
@@ -205,7 +223,7 @@ impl AppConfig {
             phishtank_api_key: env_opt("PHISHTANK_API_KEY"),
             urlhaus_auth_key: env_opt("URLHAUS_AUTH_KEY"),
 
-            seed_admin_email: env_str("SEED_ADMIN_EMAIL", "admin@websentinel.id"),
+            seed_admin_email,
             seed_admin_password: env_str("SEED_ADMIN_PASSWORD", "ChangeMeAdmin123!"),
             seed_reviewer_email: env_str("SEED_REVIEWER_EMAIL", "reviewer@websentinel.id"),
             seed_reviewer_password: env_str("SEED_REVIEWER_PASSWORD", "ChangeMeReviewer123!"),
