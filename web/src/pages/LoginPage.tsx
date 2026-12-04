@@ -31,8 +31,30 @@ const PIPELINE_STAGES = [
   },
 ];
 
+const LAST_LOGIN_EMAIL_KEY = "ws_last_login_email";
+
+function readSavedEmail(): string {
+  try {
+    return window.localStorage.getItem(LAST_LOGIN_EMAIL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function saveLoginEmail(value: string) {
+  try {
+    if (value) {
+      window.localStorage.setItem(LAST_LOGIN_EMAIL_KEY, value);
+    } else {
+      window.localStorage.removeItem(LAST_LOGIN_EMAIL_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function LoginPage({ onSuccess }: { onSuccess: (user: SessionUser) => void }) {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(readSavedEmail);
   const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const { theme, toggleTheme } = useTheme();
@@ -158,7 +180,11 @@ export function LoginPage({ onSuccess }: { onSuccess: (user: SessionUser) => voi
                 required
                 placeholder="admin@websentinel.id"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setEmail(next);
+                  saveLoginEmail(next);
+                }}
                 className="h-10 sm:h-10"
               />
             </div>
