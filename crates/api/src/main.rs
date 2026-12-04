@@ -19,6 +19,11 @@ async fn main() -> Result<()> {
         .init();
 
     let cfg = AppConfig::from_env();
+    tracing::info!(
+        dns_servers = ?cfg.dns_servers,
+        dns_doh_url = ?cfg.dns_doh_url,
+        "Configured in-process crawler DNS resolver (OS DNS untouched)"
+    );
     if !cfg.replay_mode {
         if cfg.session_secret.starts_with("dev-insecure")
             || cfg.session_secret.starts_with("change-this")

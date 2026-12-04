@@ -36,7 +36,8 @@ pub struct RdapIntel {
 
 pub async fn collect_dns(host: &str) -> DnsMetadata {
     let mut meta = DnsMetadata::default();
-    let resolver = TokioAsyncResolver::tokio(ResolverConfig::default(), ResolverOpts::default());
+    let resolver = crate::ssrf::build_dns_resolver()
+        .unwrap_or_else(|| TokioAsyncResolver::tokio(ResolverConfig::default(), ResolverOpts::default()));
 
     if let Ok(resp) = tokio::time::timeout(Duration::from_secs(4), resolver.ipv4_lookup(host)).await {
         if let Ok(ips) = resp {

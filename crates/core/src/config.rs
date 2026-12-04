@@ -55,6 +55,8 @@ pub struct AppConfig {
     pub max_attempts: i16,
     pub chromium_bin: Option<String>,
     pub chromium_ws_url: Option<String>,
+    pub dns_servers: Vec<String>,
+    pub dns_doh_url: Option<String>,
 
     // External discovery & extraction keys
     pub search_api_provider: String,
@@ -204,6 +206,12 @@ impl AppConfig {
                 .unwrap_or(4),
             chromium_bin: env_opt("CHROMIUM_BIN"),
             chromium_ws_url: env_opt("CHROMIUM_WS_URL"),
+            dns_servers: env_str("DNS_SERVERS", "1.1.1.1,8.8.8.8")
+                .split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect(),
+            dns_doh_url: env_opt("DNS_DOH_URL"),
 
             search_api_provider: env_str("SEARCH_API_PROVIDER", "serper"),
             search_api_key: env_opt("SEARCH_API_KEY"),

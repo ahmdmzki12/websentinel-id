@@ -80,9 +80,19 @@ pub async fn capture_with_chromium_viewport(
     };
 
     let parsed = url::Url::parse(url).context("URL tidak valid untuk capture browser")?;
-    crate::ssrf::resolve_and_validate(&parsed, false)
+    let (host, pinned_addr, _ips) = crate::ssrf::resolve_and_validate(&parsed, false)
         .await
         .context("URL diblokir oleh SSRF guard sebelum menjalankan Chromium")?;
+
+    let mut host_rules =
+        "MAP localhost 0.0.0.0, MAP *.local 0.0.0.0, MAP *.internal 0.0.0.0".to_string();
+    if !host.is_empty() && !host.contains(',') && !host.chars().any(char::is_whitespace) {
+        let pinned_ip = match pinned_addr.ip() {
+            std::net::IpAddr::V4(v4) => v4.to_string(),
+            std::net::IpAddr::V6(v6) => format!("[{v6}]"),
+        };
+        host_rules.push_str(&format!(", MAP {host} {pinned_ip}"));
+    }
 
     let tmp_dir = std::env::temp_dir().join(format!("ws-shot-{}", uuid::Uuid::new_v4()));
     let profile_dir = tmp_dir.join("profile");
@@ -106,7 +116,7 @@ pub async fn capture_with_chromium_viewport(
             "--no-default-browser-check",
             "--hide-scrollbars",
             "--mute-audio",
-            "--host-resolver-rules=MAP localhost 0.0.0.0, MAP *.local 0.0.0.0, MAP *.internal 0.0.0.0",
+            &format!("--host-resolver-rules={host_rules}"),
             &format!("--window-size={width},{height}"),
             "--virtual-time-budget=4500",
         ])

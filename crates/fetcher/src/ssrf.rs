@@ -1,6 +1,15 @@
+use hickory_resolver::TokioAsyncResolver;
+use hickory_resolver::config::{
+    LookupIpStrategy, NameServerConfig, NameServerConfigGroup, Protocol, ResolverConfig,
+    ResolverOpts,
+};
+use serde::Deserialize;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::time::Duration;
 use thiserror::Error;
 use url::Url;
+
+const DEFAULT_DNS_SERVERS: &str = "1.1.1.1,1.0.0.1,8.8.8.8,8.8.4.4";
 
 #[derive(Debug, Error)]
 pub enum SsrfError {
@@ -55,6 +64,163 @@ fn is_forbidden_v6(ip: Ipv6Addr) -> bool {
         || (seg[0] == 0x2001 && seg[1] == 0x0db8)   // 2001:db8::/32 documentation
 }
 
+/// Parse `DNS_SERVERS` value into socket addresses.
+/// Returns `None` when explicitly set to `"system"` / `"os"` so OS DNS is used.
+pub fn parse_dns_servers(raw: Option<&str>) -> Option<Vec<SocketAddr>> {
+    let trimmed = raw.map(str::trim).unwrap_or("");
+    if trimmed.eq_ignore_ascii_case("system") || trimmed.eq_ignore_ascii_case("os") {
+        return None;
+    }
+
+    let source = if trimmed.is_empty() {
+        DEFAULT_DNS_SERVERS
+    } else {
+        trimmed
+    };
+
+    let mut servers = Vec::new();
+    for token in source.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        if let Ok(sock) = token.parse::<SocketAddr>() {
+            servers.push(sock);
+        } else if let Ok(ip) = token.parse::<IpAddr>() {
+            servers.push(SocketAddr::new(ip, 53));
+        }
+    }
+
+    if servers.is_empty() {
+        for token in DEFAULT_DNS_SERVERS.split(',') {
+            if let Ok(ip) = token.parse::<IpAddr>() {
+                servers.push(SocketAddr::new(ip, 53));
+            }
+        }
+    }
+
+    Some(servers)
+}
+
+/// Build an in-process `TokioAsyncResolver` using `DNS_SERVERS` (default `1.1.1.1,8.8.8.8`)
+/// without modifying OS/system DNS settings. Returns `None` when `DNS_SERVERS=system`.
+pub fn build_dns_resolver() -> Option<TokioAsyncResolver> {
+    let raw = std::env::var("DNS_SERVERS").ok();
+    let servers = parse_dns_servers(raw.as_deref())?;
+    Some(build_dns_resolver_for(&servers))
+}
+
+fn build_dns_resolver_for(servers: &[SocketAddr]) -> TokioAsyncResolver {
+    let mut group = NameServerConfigGroup::with_capacity(servers.len() * 2);
+    for &addr in servers {
+        group.push(NameServerConfig::new(addr, Protocol::Udp));
+        group.push(NameServerConfig::new(addr, Protocol::Tcp));
+    }
+
+    let mut opts = ResolverOpts::default();
+    opts.ip_strategy = LookupIpStrategy::Ipv4thenIpv6;
+    opts.timeout = Duration::from_secs(4);
+    opts.attempts = 2;
+    opts.use_hosts_file = false;
+
+    TokioAsyncResolver::tokio(ResolverConfig::from_parts(None, vec![], group), opts)
+}
+
+#[derive(Debug, Deserialize)]
+struct DohAnswer {
+    #[serde(rename = "type")]
+    rr_type: u16,
+    data: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct DohResponse {
+    #[serde(rename = "Status")]
+    status: Option<u32>,
+    #[serde(rename = "Answer", default)]
+    answer: Vec<DohAnswer>,
+}
+
+async fn resolve_via_doh(doh_url: &str, host: &str, port: u16) -> Option<Vec<SocketAddr>> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(4))
+        .build()
+        .ok()?;
+    let mut addrs = Vec::new();
+
+    for (rr_type, expected_code) in [("A", 1u16), ("AAAA", 28u16)] {
+        let Ok(resp) = client
+            .get(doh_url)
+            .query(&[("name", host), ("type", rr_type)])
+            .header(reqwest::header::ACCEPT, "application/dns-json")
+            .send()
+            .await
+        else {
+            continue;
+        };
+        if !resp.status().is_success() {
+            continue;
+        }
+        let Ok(parsed) = resp.json::<DohResponse>().await else {
+            continue;
+        };
+        if parsed.status.unwrap_or(0) != 0 {
+            continue;
+        }
+        for ans in parsed.answer {
+            if ans.rr_type == expected_code {
+                if let Ok(ip) = ans.data.trim().parse::<IpAddr>() {
+                    addrs.push(SocketAddr::new(ip, port));
+                }
+            }
+        }
+        if !addrs.is_empty() && rr_type == "A" {
+            break;
+        }
+    }
+
+    if addrs.is_empty() {
+        None
+    } else {
+        Some(addrs)
+    }
+}
+
+async fn resolve_host_addrs(
+    host: &str,
+    port: u16,
+    allow_loopback_for_tests: bool,
+) -> Result<Vec<SocketAddr>, SsrfError> {
+    // Keep loopback/test and localhost lookups local so offline tests never hit public DNS.
+    if allow_loopback_for_tests || host.eq_ignore_ascii_case("localhost") {
+        let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host, port))
+            .await
+            .map_err(|_| SsrfError::DnsResolutionFailed(host.to_string()))?
+            .collect();
+        return Ok(addrs);
+    }
+
+    if let Ok(doh_url) = std::env::var("DNS_DOH_URL") {
+        let doh_url = doh_url.trim();
+        if !doh_url.is_empty() {
+            if let Some(addrs) = resolve_via_doh(doh_url, host, port).await {
+                return Ok(addrs);
+            }
+        }
+    }
+
+    if let Some(resolver) = build_dns_resolver() {
+        let lookup = resolver
+            .lookup_ip(host)
+            .await
+            .map_err(|_| SsrfError::DnsResolutionFailed(host.to_string()))?;
+        let addrs: Vec<SocketAddr> = lookup.iter().map(|ip| SocketAddr::new(ip, port)).collect();
+        return Ok(addrs);
+    }
+
+    let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host, port))
+        .await
+        .map_err(|_| SsrfError::DnsResolutionFailed(host.to_string()))?
+        .collect();
+    Ok(addrs)
+}
+
 /// Resolve host and validate EVERY returned IP address against SSRF rules.
 /// Returns the pinned `SocketAddr` for reqwest `resolve()` to defeat DNS rebinding.
 pub async fn resolve_and_validate(
@@ -81,10 +247,7 @@ pub async fn resolve_and_validate(
         return Ok((host, SocketAddr::new(ip, port), vec![ip]));
     }
 
-    let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), port))
-        .await
-        .map_err(|_| SsrfError::DnsResolutionFailed(host.clone()))?
-        .collect();
+    let addrs = resolve_host_addrs(&host, port, allow_loopback_for_tests).await?;
 
     if addrs.is_empty() {
         return Err(SsrfError::DnsResolutionFailed(host));
@@ -133,5 +296,30 @@ mod tests {
             let ip: IpAddr = raw.parse().unwrap();
             assert!(!is_forbidden_ip(ip), "expected {raw} to be allowed");
         }
+    }
+
+    #[test]
+    fn parses_dns_servers_with_system_and_defaults() {
+        assert!(parse_dns_servers(Some("system")).is_none());
+        assert!(parse_dns_servers(Some("OS")).is_none());
+
+        let defaults = parse_dns_servers(None).unwrap();
+        assert_eq!(defaults.len(), 4);
+        assert_eq!(defaults[0], "1.1.1.1:53".parse::<SocketAddr>().unwrap());
+
+        let custom = parse_dns_servers(Some("1.1.1.1, 8.8.8.8:5353, invalid")).unwrap();
+        assert_eq!(
+            custom,
+            vec![
+                "1.1.1.1:53".parse::<SocketAddr>().unwrap(),
+                "8.8.8.8:5353".parse::<SocketAddr>().unwrap(),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn builds_custom_hickory_resolver_without_error() {
+        let servers = parse_dns_servers(Some("1.1.1.1,8.8.8.8")).unwrap();
+        let _resolver = build_dns_resolver_for(&servers);
     }
 }

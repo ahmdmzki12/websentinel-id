@@ -981,7 +981,7 @@ impl PipelineCtx {
         } else {
             desktop_snap_id
         };
-        sqlx::query("UPDATE domains SET latest_snapshot_id = $2, updated_at = now() WHERE id = $1")
+        sqlx::query("UPDATE domains SET latest_snapshot_id = $2, last_fetched_at = now() WHERE id = $1")
             .bind(domain.id)
             .bind(primary_snap_id)
             .execute(&self.pool)
